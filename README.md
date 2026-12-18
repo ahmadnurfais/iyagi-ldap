@@ -18,7 +18,7 @@ Requirements: Docker Engine with Compose v2, Bash, and OpenSSL.
 cp .env.example .env
 nano .env
 ./init-lldap.sh
-docker compose --profile bootstrap run --rm bootstrap
+./compose.sh --profile bootstrap run --rm bootstrap
 ```
 
 The initialization script creates the private CA, server certificate, secrets, data directories, and
@@ -34,6 +34,35 @@ Successful bootstrap ends with:
 ```text
 Verified iyagi_backend_lookup has only lldap_strict_readonly membership.
 ```
+
+## Configuration
+
+`.env` contains deployment values. `.env.example` lists required settings and example values.
+Use unquoted `KEY=value` entries with literal values and no whitespace or inline comments. Shell expansion, quoted values, and
+`COMPOSE_*` entries are unsupported. Passwords and keys remain in `secrets/`.
+
+Run Compose through `./compose.sh`. The wrapper loads `.env`, replaces inherited project
+variables, and rejects missing, empty, or invalid required values before invoking Docker.
+Direct `docker compose` commands bypass the wrapper's checks and allow shell overrides.
+The Compose files also reject missing or empty required interpolation values.
+
+`LLDAP_LDAPS_PORT` sets the host LDAP port. Production uses `16360`; local development can
+use `16361`. Application connection settings must match that host's `.env` and CA certificate.
+`AUDIT_PORT` sets the proxy's container port; `LLDAP_ADMIN_UI_PORT` sets its host port.
+`LLDAP_UPSTREAM` points to the LLDAP HTTP endpoint inside the private network.
+
+Observability uses a separate Compose file so LDAP-only commands require no Loki settings:
+
+```sh
+./compose.sh -f docker-compose.yml -f docker-compose.observability.yml --profile observability config --quiet
+```
+
+For Loki on the same Docker host, add `-f docker-compose.same-host.yml` to that command.
+Set `LOKI_WRITE_URL=http://loki:3100/loki/api/v1/push` in `.env` for this setup.
+The shared `iyagi-grafana-ingress` network must exist. Required observability settings fail
+validation when omitted or empty.
+
+Start same-host log forwarding with `./enable-observability.sh -f docker-compose.same-host.yml`.
 
 ## Admin Access
 
@@ -131,11 +160,7 @@ other names or addresses.
 Verify LDAPS:
 
 ```sh
-openssl s_client \
-  -connect 127.0.0.1:16360 \
-  -servername lldap.iyagi.internal \
-  -CAfile certs/ca.crt \
-  -verify_return_error </dev/null
+openssl s_client -connect 127.0.0.1:16360 -servername lldap.iyagi.internal -CAfile certs/ca.crt -verify_return_error </dev/null
 ```
 
 Expected output includes:
@@ -178,22 +203,22 @@ Create a consistent backup:
 
 ```sh
 mkdir -p backups
-docker compose stop lldap
+./compose.sh stop lldap
 tar -czf backups/lldap-data.tar.gz -C lldap-data .
 tar -czf backups/lldap-files.tar.gz certs secrets .env
-docker compose start lldap
+./compose.sh start lldap
 ```
 
 Restore into an empty data directory:
 
 ```sh
-docker compose down
+./compose.sh down
 rm -rf lldap-data
 mkdir lldap-data
 tar -xzf backups/lldap-data.tar.gz -C lldap-data
 tar -xzf backups/lldap-files.tar.gz
 chown -R 1000:1000 lldap-data certs/lldap-server.crt certs/lldap-server.key secrets
-docker compose up -d --build --wait
+./compose.sh up -d --build --wait
 ```
 
 Protect backup archives as credentials and test restoration on an isolated host.

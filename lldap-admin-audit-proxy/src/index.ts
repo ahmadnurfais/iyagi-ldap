@@ -8,26 +8,48 @@ import { redact, redactHeaders } from "./redact.js";
 import { LldapClient } from "./lldap-client.js";
 import { MUTATIONS, looksLikeMutation, resolvePath, type MutationSpec } from "./mutations.js";
 
-const PORT = Number(process.env.PORT ?? 8080);
-const LLDAP_UPSTREAM = process.env.LLDAP_UPSTREAM ?? "http://lldap:17170";
-const SERVICE_ACCOUNT_USERNAME = process.env.SERVICE_ACCOUNT_USERNAME ?? "iyagi_audit_interceptor";
-const SERVICE_ACCOUNT_PASSWORD_FILE =
-  process.env.SERVICE_ACCOUNT_PASSWORD_FILE ?? "/run/secrets/audit-interceptor-password";
-const JWT_SECRET_FILE = process.env.JWT_SECRET_FILE ?? "/run/secrets/lldap-jwt-secret";
-const HEARTBEAT_INTERVAL_MS = Number(process.env.HEARTBEAT_INTERVAL_MS ?? 60_000);
-const MAX_BODY_BYTES = Number(process.env.MAX_BODY_BYTES ?? 1_048_576);
-const UPSTREAM_TIMEOUT_MS = Number(process.env.UPSTREAM_TIMEOUT_MS ?? 30_000);
+function requiredEnv(name: string): string {
+  const value = process.env[name];
+  if (!value || value.trim().length === 0) {
+    throw new Error(
+      `Required variable ${name} is missing or empty. Set it in .env; see .env.example.`,
+    );
+  }
+  return value;
+}
+
+function positiveIntegerEnv(name: string, maximum: number): number {
+  const value = requiredEnv(name);
+  const number = Number(value);
+  if (
+    !/^[1-9][0-9]*$/.test(value) ||
+    !Number.isSafeInteger(number) ||
+    number > maximum
+  ) {
+    throw new Error(`${name} must be an integer from 1 to ${maximum}. Set it in .env.`);
+  }
+  return number;
+}
+
+const PORT = positiveIntegerEnv("PORT", 65535);
+const LLDAP_UPSTREAM = requiredEnv("LLDAP_UPSTREAM");
+const upstreamUrl = new URL(LLDAP_UPSTREAM);
+if (upstreamUrl.protocol !== "http:" && upstreamUrl.protocol !== "https:") {
+  throw new Error("LLDAP_UPSTREAM must be an HTTP or HTTPS URL. Set it in .env.");
+}
+const SERVICE_ACCOUNT_USERNAME = requiredEnv("SERVICE_ACCOUNT_USERNAME");
+const SERVICE_ACCOUNT_PASSWORD_FILE = requiredEnv("SERVICE_ACCOUNT_PASSWORD_FILE");
+const JWT_SECRET_FILE = requiredEnv("JWT_SECRET_FILE");
+const HEARTBEAT_INTERVAL_MS = positiveIntegerEnv("HEARTBEAT_INTERVAL_MS", 2147483647);
+const MAX_BODY_BYTES = positiveIntegerEnv("MAX_BODY_BYTES", 2147483647);
+const UPSTREAM_TIMEOUT_MS = positiveIntegerEnv("UPSTREAM_TIMEOUT_MS", 2147483647);
 
 function loadPassword(): string {
-  try {
-    return fs.readFileSync(SERVICE_ACCOUNT_PASSWORD_FILE, "utf8").trim();
-  } catch (e) {
-    emit({
-      event_type: "audit.error",
-      error: `service account password unreadable: ${(e as Error).message}`,
-    });
-    return "";
+  const password = fs.readFileSync(SERVICE_ACCOUNT_PASSWORD_FILE, "utf8").trim();
+  if (!password) {
+    throw new Error("SERVICE_ACCOUNT_PASSWORD_FILE points to an empty secret file.");
   }
+  return password;
 }
 
 const lldap = new LldapClient({
@@ -36,6 +58,9 @@ const lldap = new LldapClient({
   password: loadPassword(),
 });
 const jwtSecret = fs.readFileSync(JWT_SECRET_FILE, "utf8").trim();
+if (!jwtSecret) {
+  throw new Error("JWT_SECRET_FILE points to an empty secret file.");
+}
 
 function emit(event: Record<string, unknown>): void {
   const actor = event.actor as Record<string, unknown> | undefined;

@@ -4,16 +4,10 @@ set -euo pipefail
 root_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 cd "$root_dir"
 
-if [[ ! -f .env ]]; then
-    cp .env.example .env
-    printf '%s\n' 'Created .env from .env.example. Review its bind address and ports, then run this script again.' >&2
-    exit 1
-fi
-
-set -a
-# shellcheck disable=SC1091
-source .env
-set +a
+# shellcheck source=config.sh
+source "$root_dir/config.sh"
+load_config "$root_dir"
+"$root_dir/compose.sh" config --quiet
 
 for command_name in docker openssl; do
     if ! command -v "$command_name" >/dev/null 2>&1; then
@@ -73,8 +67,8 @@ if [[ ! -f certs/ca.crt || ! -f certs/ca.key ]]; then
 fi
 
 if [[ ! -f certs/lldap-server.crt || ! -f certs/lldap-server.key ]]; then
-    cert_dns_names=${LLDAP_CERT_DNS_NAMES:-lldap.iyagi.internal,localhost}
-    cert_ip_addresses=${LLDAP_CERT_IP_ADDRESSES:-127.0.0.1}
+    cert_dns_names=$LLDAP_CERT_DNS_NAMES
+    cert_ip_addresses=$LLDAP_CERT_IP_ADDRESSES
     san_entries=()
 
     IFS=',' read -ra dns_names <<< "$cert_dns_names"
@@ -102,7 +96,7 @@ if [[ ! -f certs/lldap-server.crt || ! -f certs/lldap-server.key ]]; then
         exit 1
     fi
 
-    cert_common_name=${dns_names[0]:-${ip_addresses[0]}}
+    cert_common_name=${dns_names[0]}
     san_value=$(IFS=,; printf '%s' "${san_entries[*]}")
     openssl req -newkey rsa:3072 -sha256 -nodes \
         -subj "/CN=${cert_common_name}" \
@@ -163,6 +157,6 @@ chmod 600 secrets/*
 mkdir -p lldap-data alloy-data
 chown -R 1000:1000 lldap-data
 
-docker compose up -d --wait lldap lldap-admin-audit-proxy
+"$root_dir/compose.sh" up -d --wait lldap lldap-admin-audit-proxy
 
 printf '%s\n' 'LLDAP is running. Run the required bootstrap command from README.md, then verify it.'
