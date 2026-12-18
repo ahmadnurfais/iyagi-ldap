@@ -12,6 +12,7 @@ services:
       UID: "1000"
       GID: "1000"
       TZ: UTC
+      # LLDAP_FORCE_LDAP_USER_PASS_RESET: "true"
       LLDAP_LDAP_USER_PASS_FILE: /run/secrets/lldap-admin-password
       LLDAP_JWT_SECRET_FILE: /run/secrets/lldap-jwt-secret
       LLDAP_KEY_SEED_FILE: /run/secrets/lldap-key-seed
@@ -182,37 +183,6 @@ services:
         max-size: "10m"
         max-file: "3"
 
-  ldaps-gateway:
-    image: haproxy:3.2.7-alpine@sha256:3b80483d47e1c7d1fc7eb4b9104f33d9a51259769be299eb675524dca2bc8157
-    container_name: iyagi-ldaps-gateway
-    hostname: lldap.iyagi.internal
-    restart: unless-stopped
-    command: ["haproxy", "-W", "-db", "-f", "/usr/local/etc/haproxy/haproxy.cfg"]
-    volumes:
-      - ./haproxy/ldaps.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
-    networks:
-      core:
-      directory:
-        aliases:
-          - lldap.iyagi.internal
-    depends_on:
-      lldap:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "haproxy", "-c", "-f", "/usr/local/etc/haproxy/haproxy.cfg"]
-      interval: 15s
-      timeout: 5s
-      retries: 5
-    mem_limit: 64m
-    cpus: 0.25
-    pids_limit: 64
-    security_opt:
-      - no-new-privileges:true
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
 
 secrets:
   lldap-admin-password:
@@ -231,6 +201,3 @@ secrets:
 networks:
   core:
     name: iyagi-lldap-core
-  directory:
-    name: ${LLDAP_NETWORK_NAME:-iyagi-directory}
-    external: true

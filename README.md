@@ -8,7 +8,6 @@ Directory service for Iyagi staff authentication and group membership.
 | --- | --- |
 | LLDAP | Stores identities, credentials, and groups |
 | LLDAP admin audit proxy | Serves the admin UI and records HTTP administration activity |
-| LDAPS gateway | Exposes only LDAPS to application containers |
 | Bootstrap | Creates required service accounts and groups |
 
 ## Setup
@@ -23,12 +22,11 @@ docker compose --profile bootstrap run --rm bootstrap
 ```
 
 The initialization script creates the private CA, server certificate, secrets, data directories, and
-Docker networks. It starts:
+the private Docker network. It starts:
 
 ```text
 iyagi-lldap
 iyagi-lldap-admin-audit-proxy
-iyagi-ldaps-gateway
 ```
 
 Successful bootstrap ends with:
@@ -63,19 +61,11 @@ must pass through the admin audit proxy.
 
 ## Application Connection
 
-Attach application containers to the external Docker network:
-
-```yaml
-networks:
-  iyagi-directory:
-    external: true
-    name: iyagi-directory
-```
-
-Use:
+Applications running on the host or using host networking connect to the published loopback LDAPS endpoint.
+Bridge-network containers cannot use their own loopback address to reach host LDAP.
 
 ```dotenv
-ADMIN_LDAP_URL=ldaps://lldap.iyagi.internal:6360
+ADMIN_LDAP_URL=ldaps://127.0.0.1:16360
 ADMIN_LDAP_BASE_DN=dc=iyagi,dc=org
 ADMIN_LDAP_BIND_DN=uid=iyagi_backend_lookup,ou=people,dc=iyagi,dc=org
 ADMIN_LDAP_BIND_PASSWORD_FILE=/run/secrets/backend-lookup-password
@@ -90,12 +80,6 @@ Mount the lookup password and CA certificate into the application container:
 volumes:
   - /path/to/LDAP/secrets/backend-lookup-password:/run/secrets/backend-lookup-password:ro
   - /path/to/LDAP/certs/ca.crt:/run/certs/iyagi-lldap-ca.crt:ro
-```
-
-A service using host networking can connect to the published loopback port:
-
-```dotenv
-ADMIN_LDAP_URL=ldaps://127.0.0.1:16360
 ```
 
 The backend lookup account belongs only to `lldap_strict_readonly`.

@@ -1,5 +1,6 @@
 import http from "node:http";
 import fs from "node:fs";
+import { createHash } from "node:crypto";
 import { ulid } from "ulid";
 import { request } from "undici";
 import { verifyJwt, extractActor } from "./jwt.js";
@@ -204,7 +205,7 @@ function actionSummary(
     case "admin.group.delete":
       return `${actor} deleted group ${targetId}`;
     case "admin.user.password-change":
-      return `${actor} changed the password for ${targetId}`;
+      return `${actor} set the password for ${targetId}`;
     default:
       return `${actor} performed ${eventType} on ${targetId}`;
   }
@@ -396,6 +397,41 @@ async function handleGraphql(
   });
 }
 
+interface PasswordRegistration {
+  target: string;
+  actorId: string | null;
+  groups: string[];
+  expiresAt: number;
+}
+
+const passwordRegistrations = new Map<string, PasswordRegistration>();
+
+function protocolStateHash(body: Buffer): string | null {
+  try {
+    const parsed: unknown = JSON.parse(body.toString("utf8"));
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      "server_data" in parsed &&
+      typeof parsed.server_data === "string" &&
+      parsed.server_data.length > 0 &&
+      parsed.server_data.length <= MAX_BODY_BYTES
+    ) {
+      return createHash("sha256").update(parsed.server_data).digest("hex");
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function prunePasswordRegistrations(): void {
+  const now = Date.now();
+  for (const [key, registration] of passwordRegistrations) {
+    if (registration.expiresAt <= now) passwordRegistrations.delete(key);
+  }
+}
+
 async function handleAuth(
   req: http.IncomingMessage,
   res: http.ServerResponse,
@@ -406,16 +442,35 @@ async function handleAuth(
   const ua = req.headers["user-agent"];
   let username: string | null = null;
   const url = req.url ?? "/";
-  if (url.startsWith("/auth/simple/login") || url.includes("/login/start") || url.includes("/register/start")) {
+  if (
+    url.startsWith("/auth/simple/login") ||
+    url.includes("/login/start") ||
+    url.includes("/register/start")
+  ) {
     try {
       const parsed = JSON.parse(bodyBuf.toString("utf8"));
-      if (parsed && typeof parsed === "object" && typeof parsed.username === "string") {
+      if (
+        parsed &&
+        typeof parsed === "object" &&
+        typeof parsed.username === "string"
+      ) {
         username = parsed.username;
       }
     } catch {
       // ignore
     }
   }
+
+  const pathname = url.split("?")[0];
+  const registrationStart = pathname === "/auth/opaque/register/start";
+  const registrationFinish = pathname === "/auth/opaque/register/finish";
+  const requestActor = actorFromRequest(req);
+  prunePasswordRegistrations();
+  const stateHash = registrationFinish ? protocolStateHash(bodyBuf) : null;
+  const registration = stateHash
+    ? passwordRegistrations.get(stateHash)
+    : undefined;
+  if (stateHash) passwordRegistrations.delete(stateHash);
 
   const upstream = await forwardRaw(req, bodyBuf);
   const durationMs = Date.now() - start;
@@ -427,8 +482,14 @@ async function handleAuth(
     eventType = success ? "auth.login.success" : "auth.login.failure";
   } else if (url.includes("/login/start")) {
     eventType = success ? "auth.login.start" : "auth.login.failure";
-  } else if (url.includes("/register/")) {
-    eventType = success ? "admin.user.password-change" : "admin.user.password-change.failure";
+  } else if (url.split("?")[0] === "/auth/opaque/register/start") {
+    eventType = success
+      ? "auth.password-change.start"
+      : "admin.user.password-change.failure";
+  } else if (url.split("?")[0] === "/auth/opaque/register/finish") {
+    eventType = success
+      ? "admin.user.password-change"
+      : "admin.user.password-change.failure";
   } else if (url.includes("/reset/")) {
     eventType = success ? "auth.password-reset" : "auth.password-reset.failure";
   } else if (url.includes("/logout")) {
@@ -436,18 +497,97 @@ async function handleAuth(
   } else if (url.includes("/refresh")) {
     eventType = success ? "auth.token.refresh" : "auth.token.refresh.failure";
   }
-  const requestActor = actorFromRequest(req);
+  if (registrationStart && success && username) {
+    const responseHash = protocolStateHash(upstream.body);
+    if (responseHash && passwordRegistrations.size < 1000) {
+      passwordRegistrations.set(responseHash, {
+        target: username,
+        actorId: requestActor.identity_verified ? requestActor.user_id : null,
+        groups: requestActor.identity_verified ? requestActor.groups : [],
+        expiresAt: Date.now() + 10 * 60 * 1000,
+      });
+    } else if (responseHash) {
+      emit({
+        event_type: "audit.error",
+        error: "password-registration-correlation-capacity",
+      });
+    }
+  }
+  let actorId = requestActor.user_id ?? username;
+  let actorGroups = requestActor.groups;
+  let actorVerified = requestActor.identity_verified;
+  if (eventType === "auth.login.success") {
+    actorId = null;
+    actorGroups = [];
+    actorVerified = false;
+    try {
+      const response: unknown = JSON.parse(upstream.body.toString("utf8"));
+      if (
+        response &&
+        typeof response === "object" &&
+        "token" in response &&
+        typeof response.token === "string"
+      ) {
+        const { claims, verified } = verifyJwt(
+          `Bearer ${response.token}`,
+          jwtSecret,
+        );
+        const { userId, groups } = extractActor(claims);
+        if (verified && userId && userId.trim().length > 0) {
+          actorId = userId;
+          actorGroups = groups;
+          actorVerified = true;
+        }
+      }
+    } catch {
+      actorVerified = false;
+    }
+  } else if (
+    eventType === "auth.login.failure" ||
+    eventType === "auth.login.start"
+  ) {
+    actorId = username;
+    actorGroups = [];
+    actorVerified = false;
+  }
+  let targetId = actorId;
+  let attributionError: string | undefined;
+  if (registrationStart || registrationFinish) {
+    actorId = requestActor.identity_verified ? requestActor.user_id : null;
+    actorGroups = requestActor.identity_verified ? requestActor.groups : [];
+    actorVerified = requestActor.identity_verified && actorId !== null;
+    targetId = registrationStart ? username : (registration?.target ?? null);
+    if (registrationFinish && registration?.actorId) {
+      if (actorVerified && actorId !== registration.actorId) {
+        actorId = null;
+        actorGroups = [];
+        actorVerified = false;
+        targetId = null;
+        attributionError = "password-registration-actor-conflict";
+      } else {
+        actorId = registration.actorId;
+        actorGroups = registration.groups;
+        actorVerified = true;
+      }
+    }
+  }
   emit({
     event_type: eventType,
+    ...(registrationStart || registrationFinish
+      ? {
+          action_summary: `${actorId ?? "Unknown administrator"} ${success && registrationFinish ? "set password" : success ? "started password setup" : "failed to set password"} for ${targetId ?? "unknown target"}`,
+        }
+      : {}),
+    ...(attributionError ? { attribution_error: attributionError } : {}),
     operation: `HTTP ${req.method} ${url}`,
     actor: {
-      user_id: requestActor.user_id ?? username,
-      groups: requestActor.groups,
+      user_id: actorId,
+      groups: actorGroups,
       ip,
       user_agent: typeof ua === "string" ? ua : null,
-      identity_verified: requestActor.identity_verified,
+      identity_verified: actorVerified,
     },
-    target: { kind: "user", id: username ?? requestActor.user_id },
+    target: { kind: "user", id: targetId },
     result: {
       status: success ? "success" : "error",
       http_status: upstream.statusCode,

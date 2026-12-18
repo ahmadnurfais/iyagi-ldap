@@ -163,11 +163,6 @@ chmod 600 secrets/*
 mkdir -p lldap-data alloy-data
 chown -R 1000:1000 lldap-data
 
-network_name=${LLDAP_NETWORK_NAME:-iyagi-directory}
-if ! docker network inspect "$network_name" >/dev/null 2>&1; then
-    docker network create "$network_name" >/dev/null
-fi
-
-docker compose up -d --wait lldap lldap-admin-audit-proxy ldaps-gateway
+docker compose up -d --wait lldap lldap-admin-audit-proxy
 
 printf '%s\n' 'LLDAP is running. Run the required bootstrap command from README.md, then verify it.'
