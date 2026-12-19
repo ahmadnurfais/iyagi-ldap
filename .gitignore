@@ -1,10 +1,16 @@
-.env
-certs/
-secrets/
-backups/
-lldap-data/
-alloy-data/
-vector-data/
+# Deployment configuration and credentials
+/.env
+/.env.*
+!/.env.example
+/certs/
+/secrets/
+
+# Runtime data and backups
+/backups/
+/lldap-data/
+/alloy-data/
+
+# Dependencies and generated output
 node_modules/
-lldap-admin-audit-proxy/dist/
+/lldap-admin-audit-proxy/dist/
 *.log
