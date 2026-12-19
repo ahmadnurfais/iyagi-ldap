@@ -174,8 +174,7 @@ the administrator, affected user or group, result, client address, and available
 LDAP and LDAPS activity remains in the LLDAP container logs.
 
 Log forwarding is optional and disabled by default. To enable the collector, configure the log
-destination and source labels in `.env`, place its credential in `secrets/loki-ingest-token`, then
-run:
+destination and source labels in `.env`, then run:
 
 ```sh
 ./enable-observability.sh

@@ -1,8 +1,3 @@
-local.file "loki_password" {
-  filename  = "/run/secrets/loki-ingest-token"
-  is_secret = true
-}
-
 discovery.docker "containers" {
   host             = "unix:///var/run/docker.sock"
   refresh_interval = "5s"
@@ -57,11 +52,6 @@ loki.process "lldap" {
 loki.write "central" {
   endpoint {
     url = sys.env("LOKI_WRITE_URL")
-
-    basic_auth {
-      username = sys.env("LOKI_INGEST_USERNAME")
-      password = local.file.loki_password.content
-    }
 
     tls_config {
       ca_file = sys.env("LOKI_CA_FILE")

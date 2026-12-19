@@ -16,7 +16,6 @@ services:
       DEPLOYMENT_HOST: ${DEPLOYMENT_HOST:?Set DEPLOYMENT_HOST in .env}
       LLDAP_LOG_CONTAINER_REGEX: ${LLDAP_LOG_CONTAINER_REGEX:?Set LLDAP_LOG_CONTAINER_REGEX in .env}
       LOKI_WRITE_URL: ${LOKI_WRITE_URL:?Set LOKI_WRITE_URL in .env}
-      LOKI_INGEST_USERNAME: ${LOKI_INGEST_USERNAME:?Set LOKI_INGEST_USERNAME in .env}
       LOKI_CA_FILE: ${LOKI_CA_FILE:?Set LOKI_CA_FILE in .env}
     volumes:
       - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
@@ -24,8 +23,6 @@ services:
       - ./alloy-data:/var/lib/alloy
       - ${LOKI_CA_HOST_FILE:?Set LOKI_CA_HOST_FILE in .env}:${LOKI_CA_FILE:?Set LOKI_CA_FILE in
         .env}:ro
-    secrets:
-      - loki-ingest-token
     depends_on:
       lldap-admin-audit-proxy:
         condition: service_started
@@ -39,7 +36,3 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
-
-secrets:
-  loki-ingest-token:
-    file: ./secrets/loki-ingest-token
