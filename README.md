@@ -37,10 +37,12 @@ Verified <BACKEND_LOOKUP_USERNAME> has only lldap_strict_readonly membership.
 unquoted `KEY=value` entries with literal values. Internal spaces are allowed in display names;
 leading or trailing whitespace, tabs, and inline comments are unsupported. Shell expansion, quoted
 values, and `COMPOSE_*` entries are unsupported. The initial admin password, JWT secret, and key
-seed live in `.env`; protect it with mode `600`. Service-account passwords remain in `secrets/`.
+seed and audit account password live in `.env`; protect it with mode `600`. Only the backend lookup
+password remains in `secrets/`.
 
 Set `LLDAP_INITIAL_ADMIN_PASSWORD`, `LLDAP_JWT_SECRET`, and `LLDAP_KEY_SEED` before initialization.
-Generate a separate value for each with `openssl rand -hex 32`.
+Generate a separate value for each with `openssl rand -hex 32`. Set `SERVICE_ACCOUNT_PASSWORD` for
+the audit account with another generated value.
 
 Run Compose through `./compose.sh`. The wrapper loads `.env`, replaces inherited project variables,
 and rejects missing, empty, or invalid required values before invoking Docker. Direct

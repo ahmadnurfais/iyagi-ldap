@@ -70,6 +70,7 @@ services:
       BACKEND_LOOKUP_FIRST_NAME: ${BACKEND_LOOKUP_FIRST_NAME:?Set BACKEND_LOOKUP_FIRST_NAME in .env}
       BACKEND_LOOKUP_LAST_NAME: ${BACKEND_LOOKUP_LAST_NAME:?Set BACKEND_LOOKUP_LAST_NAME in .env}
       SERVICE_ACCOUNT_USERNAME: ${SERVICE_ACCOUNT_USERNAME:?Set SERVICE_ACCOUNT_USERNAME in .env}
+      SERVICE_ACCOUNT_PASSWORD: ${SERVICE_ACCOUNT_PASSWORD:?Set SERVICE_ACCOUNT_PASSWORD in .env}
       SERVICE_ACCOUNT_EMAIL: ${SERVICE_ACCOUNT_EMAIL:?Set SERVICE_ACCOUNT_EMAIL in .env}
       SERVICE_ACCOUNT_DISPLAY_NAME:
         ${SERVICE_ACCOUNT_DISPLAY_NAME:?Set SERVICE_ACCOUNT_DISPLAY_NAME in .env}
@@ -88,7 +89,6 @@ services:
     tty: true
     secrets:
       - backend-lookup-password
-      - audit-interceptor-password
     depends_on:
       lldap:
         condition: service_healthy
@@ -119,15 +119,12 @@ services:
       LLDAP_UPSTREAM: ${LLDAP_UPSTREAM:?Set LLDAP_UPSTREAM in .env; see .env.example}
       # Persisted compatibility identity; rename only through a separate LLDAP account migration.
       SERVICE_ACCOUNT_USERNAME: ${SERVICE_ACCOUNT_USERNAME:?Set SERVICE_ACCOUNT_USERNAME in .env}
-      SERVICE_ACCOUNT_PASSWORD_FILE:
-        ${SERVICE_ACCOUNT_PASSWORD_FILE:?Set SERVICE_ACCOUNT_PASSWORD_FILE in .env}
+      SERVICE_ACCOUNT_PASSWORD: ${SERVICE_ACCOUNT_PASSWORD:?Set SERVICE_ACCOUNT_PASSWORD in .env}
       JWT_SECRET: ${LLDAP_JWT_SECRET:?Set LLDAP_JWT_SECRET in .env}
       HEARTBEAT_INTERVAL_MS: ${HEARTBEAT_INTERVAL_MS:?Set HEARTBEAT_INTERVAL_MS in .env}
       MAX_BODY_BYTES: ${MAX_BODY_BYTES:?Set MAX_BODY_BYTES in .env}
       UPSTREAM_TIMEOUT_MS: ${UPSTREAM_TIMEOUT_MS:?Set UPSTREAM_TIMEOUT_MS in .env}
       TZ: UTC
-    secrets:
-      - audit-interceptor-password
     ports:
       - target: ${AUDIT_PORT:?Set AUDIT_PORT in .env}
         published: ${LLDAP_ADMIN_UI_PORT:?Set LLDAP_ADMIN_UI_PORT in .env}
@@ -164,8 +161,6 @@ services:
 secrets:
   backend-lookup-password:
     file: ./secrets/backend-lookup-password
-  audit-interceptor-password:
-    file: ./secrets/audit-interceptor-password
 
 networks:
   core:

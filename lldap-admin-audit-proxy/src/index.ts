@@ -1,5 +1,4 @@
 import http from "node:http";
-import fs from "node:fs";
 import { createHash } from "node:crypto";
 import { ulid } from "ulid";
 import { request } from "undici";
@@ -34,24 +33,16 @@ if (upstreamUrl.protocol !== "http:" && upstreamUrl.protocol !== "https:") {
   throw new Error("LLDAP_UPSTREAM must be an HTTP or HTTPS URL. Set it in .env.");
 }
 const SERVICE_ACCOUNT_USERNAME = requiredEnv("SERVICE_ACCOUNT_USERNAME");
-const SERVICE_ACCOUNT_PASSWORD_FILE = requiredEnv("SERVICE_ACCOUNT_PASSWORD_FILE");
+const SERVICE_ACCOUNT_PASSWORD = requiredEnv("SERVICE_ACCOUNT_PASSWORD");
 const jwtSecret = requiredEnv("JWT_SECRET");
 const HEARTBEAT_INTERVAL_MS = positiveIntegerEnv("HEARTBEAT_INTERVAL_MS", 2147483647);
 const MAX_BODY_BYTES = positiveIntegerEnv("MAX_BODY_BYTES", 2147483647);
 const UPSTREAM_TIMEOUT_MS = positiveIntegerEnv("UPSTREAM_TIMEOUT_MS", 2147483647);
 
-function loadPassword(): string {
-  const password = fs.readFileSync(SERVICE_ACCOUNT_PASSWORD_FILE, "utf8").trim();
-  if (!password) {
-    throw new Error("SERVICE_ACCOUNT_PASSWORD_FILE points to an empty secret file.");
-  }
-  return password;
-}
-
 const lldap = new LldapClient({
   baseUrl: LLDAP_UPSTREAM,
   username: SERVICE_ACCOUNT_USERNAME,
-  password: loadPassword(),
+  password: SERVICE_ACCOUNT_PASSWORD,
 });
 
 function emit(event: Record<string, unknown>): void {

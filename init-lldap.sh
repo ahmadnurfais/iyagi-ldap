@@ -41,7 +41,6 @@ fi
 
 required_secrets=(
     secrets/backend-lookup-password
-    secrets/audit-interceptor-password
 )
 if [[ "$existing_data" == true ]]; then
     for secret_path in "${required_secrets[@]}"; do
@@ -121,7 +120,6 @@ generate_secret() {
 }
 
 generate_secret secrets/backend-lookup-password 32
-generate_secret secrets/audit-interceptor-password 32
 
 for secret_path in "${required_secrets[@]}"; do
     if [[ ! -s "$secret_path" ]]; then

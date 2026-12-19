@@ -11,6 +11,7 @@ render_bootstrap_config() {
         BACKEND_LOOKUP_FIRST_NAME
         BACKEND_LOOKUP_LAST_NAME
         SERVICE_ACCOUNT_USERNAME
+        SERVICE_ACCOUNT_PASSWORD
         SERVICE_ACCOUNT_EMAIL
         SERVICE_ACCOUNT_DISPLAY_NAME
         SERVICE_ACCOUNT_FIRST_NAME
@@ -25,6 +26,9 @@ render_bootstrap_config() {
     done
 
     mkdir -p "$output_dir/groups" "$output_dir/users"
+    # The upstream bootstrap reader accepts passwords through file paths.
+    printf '%s' "$SERVICE_ACCOUNT_PASSWORD" > "$output_dir/audit-password"
+    chmod 600 "$output_dir/audit-password"
     jq --null-input --arg groups "$BOOTSTRAP_GROUPS" \
         '$groups | split(",")[] | {name: .}' > "$output_dir/groups/groups.json"
 
@@ -41,7 +45,7 @@ render_bootstrap_config() {
                 password_file=/run/secrets/backend-lookup-password
                 ;;
             SERVICE_ACCOUNT)
-                password_file=/run/secrets/audit-interceptor-password
+                password_file=$output_dir/audit-password
                 ;;
         esac
 
