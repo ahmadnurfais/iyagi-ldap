@@ -19,11 +19,17 @@ export function verifyJwt(
   header: string | undefined,
   secret: string,
 ): { claims: JwtClaims | null; verified: boolean; error?: string } {
-  if (!header) return { claims: null, verified: false };
+  if (!header) {
+    return { claims: null, verified: false };
+  }
   const match = /^Bearer\s+([A-Za-z0-9\-_.]+)$/.exec(header.trim());
-  if (!match) return { claims: null, verified: false, error: "invalid-authorization-header" };
+  if (!match) {
+    return { claims: null, verified: false, error: "invalid-authorization-header" };
+  }
   const parts = match[1].split(".");
-  if (parts.length !== 3) return { claims: null, verified: false, error: "not-a-jwt" };
+  if (parts.length !== 3) {
+    return { claims: null, verified: false, error: "not-a-jwt" };
+  }
   try {
     const jwtHeader = JSON.parse(Buffer.from(parts[0], "base64url").toString("utf8")) as {
       alg?: string;
@@ -32,10 +38,7 @@ export function verifyJwt(
     if (!digest || !secret) {
       return { claims: null, verified: false, error: "unsupported-or-unconfigured-signature" };
     }
-    const expected = crypto
-      .createHmac(digest, secret)
-      .update(`${parts[0]}.${parts[1]}`)
-      .digest();
+    const expected = crypto.createHmac(digest, secret).update(`${parts[0]}.${parts[1]}`).digest();
     const actual = Buffer.from(parts[2], "base64url");
     if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) {
       return { claims: null, verified: false, error: "invalid-signature" };
@@ -51,8 +54,13 @@ export function verifyJwt(
   }
 }
 
-export function extractActor(claims: JwtClaims | null): { userId: string | null; groups: string[] } {
-  if (!claims) return { userId: null, groups: [] };
+export function extractActor(claims: JwtClaims | null): {
+  userId: string | null;
+  groups: string[];
+} {
+  if (!claims) {
+    return { userId: null, groups: [] };
+  }
   const userId =
     typeof claims.user === "string"
       ? claims.user

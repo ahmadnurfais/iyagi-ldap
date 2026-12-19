@@ -21,7 +21,8 @@ services:
       - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - ./alloy-data:/var/lib/alloy
-      - ${LOKI_CA_HOST_FILE:?Set LOKI_CA_HOST_FILE in .env}:${LOKI_CA_FILE:?Set LOKI_CA_FILE in .env}:ro
+      - ${LOKI_CA_HOST_FILE:?Set LOKI_CA_HOST_FILE in .env}:${LOKI_CA_FILE:?Set LOKI_CA_FILE in
+        .env}:ro
     secrets:
       - loki-ingest-token
     depends_on:

@@ -5,7 +5,5 @@
   "displayName": "Iyagi Backend LDAP Lookup",
   "firstName": "Iyagi Backend",
   "lastName": "LDAP Lookup",
-  "groups": [
-    "lldap_strict_readonly"
-  ]
+  "groups": ["lldap_strict_readonly"]
 }

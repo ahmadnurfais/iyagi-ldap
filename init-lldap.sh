@@ -142,18 +142,11 @@ chmod 600 certs/lldap-server.key
 chmod 644 certs/ca.crt certs/lldap-server.crt
 rm -f certs/lldap-server.csr certs/ca.srl
 
-# LLDAP and the admin audit proxy run as UID 1000, matching the host owner. Alloy
-# runs as root because it needs the Docker socket. All file secrets stay 0600.
+# Restrict secret access to the host owner and container root.
 chmod 700 secrets
 chmod 600 secrets/*
 
-# Data dirs are host bind mounts under the project directory so backup, inspect,
-# and migrate are trivial. UIDs for container processes:
-#   lldap          : 1000:1000 (set via UID/GID env, matches host owner)
-#   alloy          : root inside container, writes to /var/lib/alloy
-#   lldap-admin-audit-proxy: read_only root fs, no data dir
-# Create the dirs and chown lldap-data to 1000:1000. The rest are initialized by
-# their containers at first start; chowning here is a no-op after that.
+# LLDAP writes to its bind mount as UID 1000.
 mkdir -p lldap-data alloy-data
 chown -R 1000:1000 lldap-data
 

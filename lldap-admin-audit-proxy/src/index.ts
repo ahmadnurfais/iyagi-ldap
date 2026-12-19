@@ -21,11 +21,7 @@ function requiredEnv(name: string): string {
 function positiveIntegerEnv(name: string, maximum: number): number {
   const value = requiredEnv(name);
   const number = Number(value);
-  if (
-    !/^[1-9][0-9]*$/.test(value) ||
-    !Number.isSafeInteger(number) ||
-    number > maximum
-  ) {
+  if (!/^[1-9][0-9]*$/.test(value) || !Number.isSafeInteger(number) || number > maximum) {
     throw new Error(`${name} must be an integer from 1 to ${maximum}. Set it in .env.`);
   }
   return number;
@@ -78,9 +74,7 @@ function emit(event: Record<string, unknown>): void {
     actor_verified: actor?.identity_verified === true,
     target_kind: typeof target?.kind === "string" ? target.kind : null,
     target_id:
-      typeof target?.id === "string" || typeof target?.id === "number"
-        ? String(target.id)
-        : null,
+      typeof target?.id === "string" || typeof target?.id === "number" ? String(target.id) : null,
     target_name: typeof target?.name === "string" ? target.name : null,
     target_email: typeof target?.email === "string" ? target.email : null,
     target_secondary_id:
@@ -94,7 +88,9 @@ function emit(event: Record<string, unknown>): void {
     result_duration_ms: typeof result?.duration_ms === "number" ? result.duration_ms : null,
     changed_fields: diff.map((entry) => entry.field),
     change_summary: diff
-      .map((entry) => `${entry.field}: ${JSON.stringify(entry.from)} -> ${JSON.stringify(entry.to)}`)
+      .map(
+        (entry) => `${entry.field}: ${JSON.stringify(entry.from)} -> ${JSON.stringify(entry.to)}`,
+      )
       .join("; "),
   };
   process.stdout.write(JSON.stringify(full) + "\n");
@@ -102,9 +98,13 @@ function emit(event: Record<string, unknown>): void {
 
 function actorIp(req: http.IncomingMessage): string {
   const realIp = req.headers["x-real-ip"];
-  if (typeof realIp === "string" && realIp.length > 0) return realIp.trim();
+  if (typeof realIp === "string" && realIp.length > 0) {
+    return realIp.trim();
+  }
   const xff = req.headers["x-forwarded-for"];
-  if (typeof xff === "string" && xff.length > 0) return xff.split(",")[0].trim();
+  if (typeof xff === "string" && xff.length > 0) {
+    return xff.split(",")[0].trim();
+  }
   return req.socket.remoteAddress ?? "";
 }
 
@@ -118,14 +118,19 @@ function actorFromRequest(req: http.IncomingMessage) {
       .map((part) => part.trim())
       .find((part) => part.startsWith("token="))
       ?.slice("token=".length);
-    if (token) authHeader = `Bearer ${token}`;
+    if (token) {
+      authHeader = `Bearer ${token}`;
+    }
   }
   const { claims, verified, error } = verifyJwt(authHeader, jwtSecret);
   const { userId, groups } = extractActor(claims);
   const uaRaw = req.headers["user-agent"] as unknown;
   let uaValue: string | null = null;
-  if (typeof uaRaw === "string") uaValue = uaRaw;
-  else if (Array.isArray(uaRaw)) uaValue = (uaRaw as string[]).join(",");
+  if (typeof uaRaw === "string") {
+    uaValue = uaRaw;
+  } else if (Array.isArray(uaRaw)) {
+    uaValue = (uaRaw as string[]).join(",");
+  }
   return {
     user_id: userId,
     groups,
@@ -141,7 +146,9 @@ async function readBody(req: http.IncomingMessage): Promise<Buffer> {
   let size = 0;
   for await (const chunk of req) {
     size += (chunk as Buffer).length;
-    if (size > MAX_BODY_BYTES) throw new Error("request-body-too-large");
+    if (size > MAX_BODY_BYTES) {
+      throw new Error("request-body-too-large");
+    }
     chunks.push(chunk as Buffer);
   }
   return Buffer.concat(chunks);
@@ -154,8 +161,12 @@ async function forwardRaw(
   const url = `${LLDAP_UPSTREAM}${req.url ?? "/"}`;
   const outHeaders: Record<string, string> = {};
   for (const [k, v] of Object.entries(req.headers)) {
-    if (v === undefined) continue;
-    if (k === "host" || k === "content-length" || k === "connection") continue;
+    if (v === undefined) {
+      continue;
+    }
+    if (k === "host" || k === "content-length" || k === "connection") {
+      continue;
+    }
     outHeaders[k] = Array.isArray(v) ? v.join(",") : v;
   }
   const res = await request(url, {
@@ -180,10 +191,14 @@ interface GraphqlBody {
 }
 
 function parseGraphqlBody(buf: Buffer): GraphqlBody | null {
-  if (buf.length === 0) return null;
+  if (buf.length === 0) {
+    return null;
+  }
   try {
     const parsed = JSON.parse(buf.toString("utf8"));
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed as GraphqlBody;
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed as GraphqlBody;
+    }
     return null;
   } catch {
     return null;
@@ -240,7 +255,9 @@ function computeDiff(
   before: Record<string, unknown> | null,
   after: Record<string, unknown> | null,
 ): DiffEntry[] {
-  if (!before || !after) return [];
+  if (!before || !after) {
+    return [];
+  }
   const keys = new Set<string>([...Object.keys(before), ...Object.keys(after)]);
   const diff: DiffEntry[] = [];
   for (const k of keys) {
@@ -260,12 +277,16 @@ async function preImage(
   try {
     if (spec.targetKind === "user") {
       const id = resolvePath(variables, spec.idPath);
-      if (!id) return { image: null };
+      if (!id) {
+        return { image: null };
+      }
       return { image: await lldap.fetchUser(id) };
     }
     if (spec.targetKind === "group") {
       const id = resolvePath(variables, spec.idPath);
-      if (!id) return { image: null };
+      if (!id) {
+        return { image: null };
+      }
       return { image: await lldap.fetchGroup(id) };
     }
     return { image: null };
@@ -283,7 +304,7 @@ async function handleGraphql(
   const actor = actorFromRequest(req);
   const parsed = parseGraphqlBody(bodyBuf);
 
-  // Non-mutation or unparseable: forward verbatim, do not emit event.
+  // Audit mutations only; pass queries and unparseable bodies upstream.
   if (!parsed || (!looksLikeMutation(parsed.query) && !MUTATIONS[parsed.operationName ?? ""])) {
     const upstream = await forwardRaw(req, bodyBuf);
     writeResponse(res, upstream);
@@ -315,7 +336,9 @@ async function handleGraphql(
     try {
       const group = await lldap.fetchGroup(target.secondary_id);
       const displayName = group?.displayName;
-      if (typeof displayName === "string") target.secondary_name = displayName;
+      if (typeof displayName === "string") {
+        target.secondary_name = displayName;
+      }
     } catch (e) {
       targetProfileError = (e as Error).message;
     }
@@ -323,7 +346,9 @@ async function handleGraphql(
   if (spec?.targetKind === "membership" && target.id) {
     try {
       const user = await lldap.fetchUser(target.id);
-      if (typeof user?.email === "string" && user.email.length > 0) target.email = user.email;
+      if (typeof user?.email === "string" && user.email.length > 0) {
+        target.email = user.email;
+      }
     } catch (e) {
       targetProfileError = (e as Error).message;
     }
@@ -364,8 +389,11 @@ async function handleGraphql(
     try {
       const id = resolvePath(variables, spec.idPath);
       if (id) {
-        if (spec.targetKind === "user") after = await lldap.fetchUser(id);
-        else if (spec.targetKind === "group") after = await lldap.fetchGroup(id);
+        if (spec.targetKind === "user") {
+          after = await lldap.fetchUser(id);
+        } else if (spec.targetKind === "group") {
+          after = await lldap.fetchGroup(id);
+        }
       }
     } catch (e) {
       postImageError = (e as Error).message;
@@ -374,11 +402,15 @@ async function handleGraphql(
 
   if (spec?.targetKind === "group") {
     const groupName = after?.displayName ?? before?.displayName;
-    if (typeof groupName === "string") target.name = groupName;
+    if (typeof groupName === "string") {
+      target.name = groupName;
+    }
   }
   if (spec?.targetKind === "user") {
     const targetEmail = after?.email ?? before?.email;
-    if (typeof targetEmail === "string" && targetEmail.length > 0) target.email = targetEmail;
+    if (typeof targetEmail === "string" && targetEmail.length > 0) {
+      target.email = targetEmail;
+    }
   }
 
   writeResponse(res, upstream);
@@ -394,7 +426,7 @@ async function handleGraphql(
       user_id: actor.user_id,
       groups: actor.groups,
       ip: actor.ip,
-     user_agent: actor.user_agent,
+      user_agent: actor.user_agent,
       identity_verified: actor.identity_verified,
     },
     ...(actor.decode_error ? { actor_decode_error: actor.decode_error } : {}),
@@ -453,7 +485,9 @@ function protocolStateHash(body: Buffer): string | null {
 function prunePasswordRegistrations(): void {
   const now = Date.now();
   for (const [key, registration] of passwordRegistrations) {
-    if (registration.expiresAt <= now) passwordRegistrations.delete(key);
+    if (registration.expiresAt <= now) {
+      passwordRegistrations.delete(key);
+    }
   }
 }
 
@@ -474,15 +508,11 @@ async function handleAuth(
   ) {
     try {
       const parsed = JSON.parse(bodyBuf.toString("utf8"));
-      if (
-        parsed &&
-        typeof parsed === "object" &&
-        typeof parsed.username === "string"
-      ) {
+      if (parsed && typeof parsed === "object" && typeof parsed.username === "string") {
         username = parsed.username;
       }
     } catch {
-      // ignore
+      // Forward invalid JSON upstream without a username attribution.
     }
   }
 
@@ -492,10 +522,10 @@ async function handleAuth(
   const requestActor = actorFromRequest(req);
   prunePasswordRegistrations();
   const stateHash = registrationFinish ? protocolStateHash(bodyBuf) : null;
-  const registration = stateHash
-    ? passwordRegistrations.get(stateHash)
-    : undefined;
-  if (stateHash) passwordRegistrations.delete(stateHash);
+  const registration = stateHash ? passwordRegistrations.get(stateHash) : undefined;
+  if (stateHash) {
+    passwordRegistrations.delete(stateHash);
+  }
 
   const upstream = await forwardRaw(req, bodyBuf);
   const durationMs = Date.now() - start;
@@ -508,13 +538,9 @@ async function handleAuth(
   } else if (url.includes("/login/start")) {
     eventType = success ? "auth.login.start" : "auth.login.failure";
   } else if (url.split("?")[0] === "/auth/opaque/register/start") {
-    eventType = success
-      ? "auth.password-change.start"
-      : "admin.user.password-change.failure";
+    eventType = success ? "auth.password-change.start" : "admin.user.password-change.failure";
   } else if (url.split("?")[0] === "/auth/opaque/register/finish") {
-    eventType = success
-      ? "admin.user.password-change"
-      : "admin.user.password-change.failure";
+    eventType = success ? "admin.user.password-change" : "admin.user.password-change.failure";
   } else if (url.includes("/reset/")) {
     eventType = success ? "auth.password-reset" : "auth.password-reset.failure";
   } else if (url.includes("/logout")) {
@@ -553,10 +579,7 @@ async function handleAuth(
         "token" in response &&
         typeof response.token === "string"
       ) {
-        const { claims, verified } = verifyJwt(
-          `Bearer ${response.token}`,
-          jwtSecret,
-        );
+        const { claims, verified } = verifyJwt(`Bearer ${response.token}`, jwtSecret);
         const { userId, groups } = extractActor(claims);
         if (verified && userId && userId.trim().length > 0) {
           actorId = userId;
@@ -567,10 +590,7 @@ async function handleAuth(
     } catch {
       actorVerified = false;
     }
-  } else if (
-    eventType === "auth.login.failure" ||
-    eventType === "auth.login.start"
-  ) {
+  } else if (eventType === "auth.login.failure" || eventType === "auth.login.start") {
     actorId = username;
     actorGroups = [];
     actorVerified = false;
@@ -627,8 +647,12 @@ function writeResponse(
 ): void {
   const outHeaders: Record<string, string | string[]> = {};
   for (const [k, v] of Object.entries(upstream.headers)) {
-    if (k.toLowerCase() === "content-length") continue;
-    if (k.toLowerCase() === "transfer-encoding") continue;
+    if (k.toLowerCase() === "content-length") {
+      continue;
+    }
+    if (k.toLowerCase() === "transfer-encoding") {
+      continue;
+    }
     outHeaders[k] = v;
   }
   res.writeHead(upstream.statusCode, outHeaders);

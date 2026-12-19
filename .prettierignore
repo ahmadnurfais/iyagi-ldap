@@ -1,0 +1,3 @@
+# Bootstrap reads consecutive JSON objects from this file.
+bootstrap/group-configs/groups.json
+lldap-admin-audit-proxy/package-lock.json

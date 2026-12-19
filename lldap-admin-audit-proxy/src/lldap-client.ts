@@ -13,11 +13,7 @@ interface AuthState {
   expiresAt: number;
 }
 
-/**
- * Minimal service-account GraphQL client used by the admin audit proxy to fetch
- * pre/post images of entities. Uses the existing read-only audit service account.
- * Access tokens from /auth/simple/login are short-lived; refresh on demand.
- */
+// Fetch audit snapshots with the read-only service account; renew tokens on demand.
 export class LldapClient {
   private auth: AuthState | null = null;
 
@@ -36,7 +32,9 @@ export class LldapClient {
       throw new Error(`lldap login failed: ${res.statusCode} ${body}`);
     }
     const body = (await res.body.json()) as { token?: string };
-    if (!body.token) throw new Error("lldap login returned no token");
+    if (!body.token) {
+      throw new Error("lldap login returned no token");
+    }
     this.auth = { token: body.token, expiresAt: Date.now() + 55 * 60 * 1000 };
   }
 
@@ -86,9 +84,31 @@ export class LldapClient {
   }
 
   async fetchUser(userId: string): Promise<Record<string, unknown> | null> {
-    const query = `query($id:String!){user(userId:$id){id email displayName firstName lastName creationDate uuid attributes{name value} groups{id displayName}}}`;
+    const query = `
+      query ($id: String!) {
+        user(userId: $id) {
+          id
+          email
+          displayName
+          firstName
+          lastName
+          creationDate
+          uuid
+          attributes {
+            name
+            value
+          }
+          groups {
+            id
+            displayName
+          }
+        }
+      }
+    `;
     try {
-      const res = await this.graphql<{ data?: { user?: Record<string, unknown> | null } }>(query, { id: userId });
+      const res = await this.graphql<{ data?: { user?: Record<string, unknown> | null } }>(query, {
+        id: userId,
+      });
       return res.data?.user ?? null;
     } catch {
       return null;
@@ -98,15 +118,50 @@ export class LldapClient {
   async fetchGroup(groupIdOrName: string): Promise<Record<string, unknown> | null> {
     const numeric = /^[0-9]+$/.test(groupIdOrName);
     if (numeric) {
-      const query = `query($id:Int!){group(groupId:$id){id displayName creationDate uuid attributes{name value} users{id}}}`;
+      const query = `
+        query ($id: Int!) {
+          group(groupId: $id) {
+            id
+            displayName
+            creationDate
+            uuid
+            attributes {
+              name
+              value
+            }
+            users {
+              id
+            }
+          }
+        }
+      `;
       try {
-        const res = await this.graphql<{ data?: { group?: Record<string, unknown> | null } }>(query, { id: Number(groupIdOrName) });
+        const res = await this.graphql<{ data?: { group?: Record<string, unknown> | null } }>(
+          query,
+          { id: Number(groupIdOrName) },
+        );
         return res.data?.group ?? null;
       } catch {
         return null;
       }
     }
-    const q = `query{groups{id displayName creationDate uuid attributes{name value} users{id}}}`;
+    const q = `
+      query {
+        groups {
+          id
+          displayName
+          creationDate
+          uuid
+          attributes {
+            name
+            value
+          }
+          users {
+            id
+          }
+        }
+      }
+    `;
     try {
       const res = await this.graphql<{ data?: { groups?: Array<Record<string, unknown>> } }>(q, {});
       const list = res.data?.groups ?? [];

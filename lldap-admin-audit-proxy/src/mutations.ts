@@ -1,21 +1,15 @@
-/**
- * Classification of GraphQL mutation operation names that the admin audit proxy
- * recognizes for audit purposes. Any mutation not listed here is still audited
- * as a generic admin.unknown event with the raw variables.
- */
+// Unlisted mutations produce admin.unknown events with redacted variables.
 
 export type TargetKind = "user" | "group" | "membership" | "attribute" | "unknown";
 
 export interface MutationSpec {
   eventType: string;
   targetKind: TargetKind;
-  /** JSON path (dot notation) inside variables that resolves to the target id */
+  /** Dot-separated target path; | separates alternative paths. */
   idPath: string | null;
-  /** Fetch entity state before forwarding the mutation */
   needsPreImage: boolean;
-  /** Fetch entity state after forwarding the mutation */
   needsPostImage: boolean;
-  /** Second target id path for membership operations (groupId) */
+  /** Group ID path for membership operations. */
   secondaryIdPath?: string | null;
 }
 
@@ -105,7 +99,7 @@ export const MUTATIONS: Record<string, MutationSpec> = {
     needsPostImage: false,
   },
 
-  // Attributes / schema (audit but do not fetch entity images)
+  // Schema changes have no entity snapshots.
   AddUserAttribute: {
     eventType: "admin.schema.user-attribute.add",
     targetKind: "attribute",
@@ -165,11 +159,15 @@ export const MUTATIONS: Record<string, MutationSpec> = {
 };
 
 export function resolvePath(obj: unknown, path: string | null | undefined): string | null {
-  if (!path) return null;
+  if (!path) {
+    return null;
+  }
   if (path.includes("|")) {
     for (const candidate of path.split("|")) {
       const resolved = resolvePath(obj, candidate);
-      if (resolved !== null) return resolved;
+      if (resolved !== null) {
+        return resolved;
+      }
     }
     return null;
   }
@@ -187,8 +185,9 @@ export function resolvePath(obj: unknown, path: string | null | undefined): stri
 
 const MUTATION_REGEX = /^\s*mutation\b/i;
 
-/** Best-effort check: does the raw GraphQL query text start with `mutation`? */
 export function looksLikeMutation(query: string | undefined): boolean {
-  if (!query) return false;
+  if (!query) {
+    return false;
+  }
   return MUTATION_REGEX.test(query);
 }

@@ -6,12 +6,22 @@ load_config() {
     local key value line
     local -A seen=()
     local -a required=(
-        LLDAP_CONTAINER_NAME LLDAP_LDAPS_BIND_ADDRESS LLDAP_LDAPS_PORT
-        LLDAP_ADMIN_UI_BIND_ADDRESS LLDAP_ADMIN_UI_PORT
-        LLDAP_CERT_DNS_NAMES LLDAP_CERT_IP_ADDRESSES LLDAP_BASE_DN
-        AUDIT_PORT LLDAP_UPSTREAM SERVICE_ACCOUNT_USERNAME
-        SERVICE_ACCOUNT_PASSWORD_FILE JWT_SECRET_FILE
-        HEARTBEAT_INTERVAL_MS MAX_BODY_BYTES UPSTREAM_TIMEOUT_MS
+        LLDAP_CONTAINER_NAME
+        LLDAP_LDAPS_BIND_ADDRESS
+        LLDAP_LDAPS_PORT
+        LLDAP_ADMIN_UI_BIND_ADDRESS
+        LLDAP_ADMIN_UI_PORT
+        LLDAP_CERT_DNS_NAMES
+        LLDAP_CERT_IP_ADDRESSES
+        LLDAP_BASE_DN
+        AUDIT_PORT
+        LLDAP_UPSTREAM
+        SERVICE_ACCOUNT_USERNAME
+        SERVICE_ACCOUNT_PASSWORD_FILE
+        JWT_SECRET_FILE
+        HEARTBEAT_INTERVAL_MS
+        MAX_BODY_BYTES
+        UPSTREAM_TIMEOUT_MS
     )
 
     if [[ ! -f "$root/.env" ]]; then
@@ -27,7 +37,9 @@ load_config() {
     done
 
     while IFS= read -r line || [[ -n "$line" ]]; do
-        [[ -z "$line" || "$line" == \#* ]] && continue
+        if [[ -z "$line" || "$line" == \#* ]]; then
+            continue
+        fi
         if [[ ! "$line" =~ ^([A-Z][A-Z0-9_]*)=(.*)$ ]]; then
             printf 'Invalid .env entry. Use unquoted KEY=value syntax: %s\n' "${line%%=*}" >&2
             return 1
@@ -35,7 +47,14 @@ load_config() {
         key=${BASH_REMATCH[1]}
         value=${BASH_REMATCH[2]}
         case "$key" in
-            LLDAP_CONTAINER_NAME|LLDAP_LDAPS_BIND_ADDRESS|LLDAP_LDAPS_PORT|LLDAP_ADMIN_UI_BIND_ADDRESS|LLDAP_ADMIN_UI_PORT|LLDAP_CERT_DNS_NAMES|LLDAP_CERT_IP_ADDRESSES|LLDAP_BASE_DN|AUDIT_PORT|LLDAP_UPSTREAM|SERVICE_ACCOUNT_USERNAME|SERVICE_ACCOUNT_PASSWORD_FILE|JWT_SECRET_FILE|HEARTBEAT_INTERVAL_MS|MAX_BODY_BYTES|UPSTREAM_TIMEOUT_MS|IYAGI_ENVIRONMENT|IYAGI_HOST|LOKI_WRITE_URL|LOKI_INGEST_USERNAME|LOKI_CA_HOST_FILE|LOKI_CA_FILE)
+            LLDAP_CONTAINER_NAME|LLDAP_LDAPS_BIND_ADDRESS|LLDAP_LDAPS_PORT|\
+            LLDAP_ADMIN_UI_BIND_ADDRESS|LLDAP_ADMIN_UI_PORT|\
+            LLDAP_CERT_DNS_NAMES|LLDAP_CERT_IP_ADDRESSES|LLDAP_BASE_DN|\
+            AUDIT_PORT|LLDAP_UPSTREAM|SERVICE_ACCOUNT_USERNAME|\
+            SERVICE_ACCOUNT_PASSWORD_FILE|JWT_SECRET_FILE|\
+            HEARTBEAT_INTERVAL_MS|MAX_BODY_BYTES|UPSTREAM_TIMEOUT_MS|\
+            IYAGI_ENVIRONMENT|IYAGI_HOST|LOKI_WRITE_URL|LOKI_INGEST_USERNAME|\
+            LOKI_CA_HOST_FILE|LOKI_CA_FILE)
                 ;;
             *)
                 printf 'Unknown variable %s in .env. See .env.example for supported settings.\n' "$key" >&2
@@ -47,7 +66,9 @@ load_config() {
             return 1
         fi
         seen[$key]=1
-        if [[ "$value" == *\$* || "$value" == *\`* || "$value" == *\"* || "$value" == *\'* || "$value" == *[[:space:]]* || "$value" == *\#* ]]; then
+        if [[ "$value" == *\$* || "$value" == *\`* ||
+            "$value" == *\"* || "$value" == *\'* ||
+            "$value" == *[[:space:]]* || "$value" == *\#* ]]; then
             printf 'Unsupported .env entry: %s. Use literal, unquoted values; pass Compose options to compose.sh.\n' "$key" >&2
             return 1
         fi
@@ -61,7 +82,8 @@ load_config() {
         fi
     done
 
-    for key in LLDAP_LDAPS_PORT LLDAP_ADMIN_UI_PORT AUDIT_PORT HEARTBEAT_INTERVAL_MS MAX_BODY_BYTES UPSTREAM_TIMEOUT_MS; do
+    for key in LLDAP_LDAPS_PORT LLDAP_ADMIN_UI_PORT AUDIT_PORT \
+        HEARTBEAT_INTERVAL_MS MAX_BODY_BYTES UPSTREAM_TIMEOUT_MS; do
         value=${!key}
         if [[ ! "$value" =~ ^[1-9][0-9]{0,9}$ ]] || (( value > 2147483647 )); then
             printf '%s in .env must be an integer from 1 to 2147483647.\n' "$key" >&2
@@ -81,7 +103,8 @@ load_config() {
 
 validate_observability_config() {
     local key
-    for key in IYAGI_ENVIRONMENT IYAGI_HOST LOKI_WRITE_URL LOKI_INGEST_USERNAME LOKI_CA_HOST_FILE LOKI_CA_FILE; do
+    for key in IYAGI_ENVIRONMENT IYAGI_HOST LOKI_WRITE_URL \
+        LOKI_INGEST_USERNAME LOKI_CA_HOST_FILE LOKI_CA_FILE; do
         if [[ ! -v "$key" || -z "${!key}" ]]; then
             printf 'Required observability variable %s is missing or empty in .env. See .env.example.\n' "$key" >&2
             return 1

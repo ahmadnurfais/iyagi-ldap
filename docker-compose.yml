@@ -31,7 +31,9 @@ services:
       - lldap-jwt-secret
       - lldap-key-seed
     ports:
-      - "${LLDAP_LDAPS_BIND_ADDRESS:?Set LLDAP_LDAPS_BIND_ADDRESS in .env}:${LLDAP_LDAPS_PORT:?Set LLDAP_LDAPS_PORT in .env}:6360"
+      - target: 6360
+        published: ${LLDAP_LDAPS_PORT:?Set LLDAP_LDAPS_PORT in .env}
+        host_ip: ${LLDAP_LDAPS_BIND_ADDRESS:?Set LLDAP_LDAPS_BIND_ADDRESS in .env}
     networks:
       core:
         aliases:
@@ -108,7 +110,8 @@ services:
       LLDAP_UPSTREAM: ${LLDAP_UPSTREAM:?Set LLDAP_UPSTREAM in .env; see .env.example}
       # Persisted compatibility identity; rename only through a separate LLDAP account migration.
       SERVICE_ACCOUNT_USERNAME: ${SERVICE_ACCOUNT_USERNAME:?Set SERVICE_ACCOUNT_USERNAME in .env}
-      SERVICE_ACCOUNT_PASSWORD_FILE: ${SERVICE_ACCOUNT_PASSWORD_FILE:?Set SERVICE_ACCOUNT_PASSWORD_FILE in .env}
+      SERVICE_ACCOUNT_PASSWORD_FILE:
+        ${SERVICE_ACCOUNT_PASSWORD_FILE:?Set SERVICE_ACCOUNT_PASSWORD_FILE in .env}
       JWT_SECRET_FILE: ${JWT_SECRET_FILE:?Set JWT_SECRET_FILE in .env}
       HEARTBEAT_INTERVAL_MS: ${HEARTBEAT_INTERVAL_MS:?Set HEARTBEAT_INTERVAL_MS in .env}
       MAX_BODY_BYTES: ${MAX_BODY_BYTES:?Set MAX_BODY_BYTES in .env}
@@ -118,14 +121,20 @@ services:
       - audit-interceptor-password
       - lldap-jwt-secret
     ports:
-      - "${LLDAP_ADMIN_UI_BIND_ADDRESS:?Set LLDAP_ADMIN_UI_BIND_ADDRESS in .env}:${LLDAP_ADMIN_UI_PORT:?Set LLDAP_ADMIN_UI_PORT in .env}:${AUDIT_PORT:?Set AUDIT_PORT in .env}"
+      - target: ${AUDIT_PORT:?Set AUDIT_PORT in .env}
+        published: ${LLDAP_ADMIN_UI_PORT:?Set LLDAP_ADMIN_UI_PORT in .env}
+        host_ip: ${LLDAP_ADMIN_UI_BIND_ADDRESS:?Set LLDAP_ADMIN_UI_BIND_ADDRESS in .env}
     networks:
       - core
     depends_on:
       lldap:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "node -e \"require('http').get('http://127.0.0.1:' + process.env.PORT + '/', r => process.exit(r.statusCode < 500 ? 0 : 1)).on('error', () => process.exit(1))\""]
+      test:
+        - CMD-SHELL
+        - >-
+          node -e "require('http').get('http://127.0.0.1:' + process.env.PORT + '/', r =>
+          process.exit(r.statusCode < 500 ? 0 : 1)).on('error', () => process.exit(1))"
       interval: 15s
       timeout: 5s
       retries: 8
