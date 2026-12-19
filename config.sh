@@ -22,6 +22,22 @@ load_config() {
         HEARTBEAT_INTERVAL_MS
         MAX_BODY_BYTES
         UPSTREAM_TIMEOUT_MS
+        LLDAP_PROJECT_NAME
+        LLDAP_HOSTNAME
+        LLDAP_CORE_NETWORK_NAME
+        LLDAP_CA_COMMON_NAME
+        AUDIT_IMAGE
+        AUDIT_CONTAINER_NAME
+        BOOTSTRAP_GROUPS
+        BACKEND_LOOKUP_USERNAME
+        BACKEND_LOOKUP_EMAIL
+        BACKEND_LOOKUP_DISPLAY_NAME
+        BACKEND_LOOKUP_FIRST_NAME
+        BACKEND_LOOKUP_LAST_NAME
+        SERVICE_ACCOUNT_EMAIL
+        SERVICE_ACCOUNT_DISPLAY_NAME
+        SERVICE_ACCOUNT_FIRST_NAME
+        SERVICE_ACCOUNT_LAST_NAME
     )
 
     if [[ ! -f "$root/.env" ]]; then
@@ -30,8 +46,9 @@ load_config() {
     fi
 
     # Remove inherited project values, including Compose control variables.
-    for key in "${!LLDAP_@}" "${!LOKI_@}" "${!IYAGI_@}" "${!COMPOSE_@}" \
-        AUDIT_PORT SERVICE_ACCOUNT_USERNAME SERVICE_ACCOUNT_PASSWORD_FILE \
+    for key in "${!LLDAP_@}" "${!LOKI_@}" "${!DEPLOYMENT_@}" "${!COMPOSE_@}" \
+        "${!AUDIT_@}" "${!BACKEND_LOOKUP_@}" "${!SERVICE_ACCOUNT_@}" \
+        BOOTSTRAP_GROUPS ALLOY_CONTAINER_NAME GRAFANA_INGRESS_NETWORK_NAME \
         JWT_SECRET_FILE HEARTBEAT_INTERVAL_MS MAX_BODY_BYTES UPSTREAM_TIMEOUT_MS; do
         [[ -z "$key" ]] || unset "$key"
     done
@@ -53,8 +70,14 @@ load_config() {
             AUDIT_PORT|LLDAP_UPSTREAM|SERVICE_ACCOUNT_USERNAME|\
             SERVICE_ACCOUNT_PASSWORD_FILE|JWT_SECRET_FILE|\
             HEARTBEAT_INTERVAL_MS|MAX_BODY_BYTES|UPSTREAM_TIMEOUT_MS|\
-            IYAGI_ENVIRONMENT|IYAGI_HOST|LOKI_WRITE_URL|LOKI_INGEST_USERNAME|\
-            LOKI_CA_HOST_FILE|LOKI_CA_FILE)
+            DEPLOYMENT_ENVIRONMENT|DEPLOYMENT_HOST|LOKI_WRITE_URL|LOKI_INGEST_USERNAME|\
+            LOKI_CA_HOST_FILE|LOKI_CA_FILE|LLDAP_LOG_CONTAINER_REGEX|\
+            LLDAP_PROJECT_NAME|LLDAP_HOSTNAME|LLDAP_CORE_NETWORK_NAME|LLDAP_CA_COMMON_NAME|\
+            AUDIT_IMAGE|AUDIT_CONTAINER_NAME|ALLOY_CONTAINER_NAME|GRAFANA_INGRESS_NETWORK_NAME|\
+            BOOTSTRAP_GROUPS|BACKEND_LOOKUP_USERNAME|BACKEND_LOOKUP_EMAIL|\
+            BACKEND_LOOKUP_DISPLAY_NAME|BACKEND_LOOKUP_FIRST_NAME|BACKEND_LOOKUP_LAST_NAME|\
+            SERVICE_ACCOUNT_EMAIL|SERVICE_ACCOUNT_DISPLAY_NAME|\
+            SERVICE_ACCOUNT_FIRST_NAME|SERVICE_ACCOUNT_LAST_NAME)
                 ;;
             *)
                 printf 'Unknown variable %s in .env. See .env.example for supported settings.\n' "$key" >&2
@@ -68,7 +91,8 @@ load_config() {
         seen[$key]=1
         if [[ "$value" == *\$* || "$value" == *\`* ||
             "$value" == *\"* || "$value" == *\'* ||
-            "$value" == *[[:space:]]* || "$value" == *\#* ]]; then
+            "$value" == [[:space:]]* || "$value" == *[[:space:]] ||
+            "$value" == *$'\t'* || "$value" == *\#* ]]; then
             printf 'Unsupported .env entry: %s. Use literal, unquoted values; pass Compose options to compose.sh.\n' "$key" >&2
             return 1
         fi
@@ -99,12 +123,23 @@ load_config() {
         printf 'LLDAP_UPSTREAM in .env must be an HTTP or HTTPS URL.\n' >&2
         return 1
     fi
+
+    if [[ ! "$BOOTSTRAP_GROUPS" =~ ^[A-Za-z0-9_.-]+(,[A-Za-z0-9_.-]+)*$ ]]; then
+        printf 'BOOTSTRAP_GROUPS in .env must contain comma-separated group names without spaces.\n' >&2
+        return 1
+    fi
+
+    if [[ "$LLDAP_CA_COMMON_NAME" == */* ]]; then
+        printf 'LLDAP_CA_COMMON_NAME in .env must not contain /.\n' >&2
+        return 1
+    fi
 }
 
 validate_observability_config() {
     local key
-    for key in IYAGI_ENVIRONMENT IYAGI_HOST LOKI_WRITE_URL \
-        LOKI_INGEST_USERNAME LOKI_CA_HOST_FILE LOKI_CA_FILE; do
+    for key in DEPLOYMENT_ENVIRONMENT DEPLOYMENT_HOST LOKI_WRITE_URL \
+        LOKI_INGEST_USERNAME LOKI_CA_HOST_FILE LOKI_CA_FILE \
+        ALLOY_CONTAINER_NAME LLDAP_LOG_CONTAINER_REGEX; do
         if [[ ! -v "$key" || -z "${!key}" ]]; then
             printf 'Required observability variable %s is missing or empty in .env. See .env.example.\n' "$key" >&2
             return 1

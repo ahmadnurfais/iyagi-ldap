@@ -1,6 +1,6 @@
-# Iyagi LLDAP
+# LLDAP Directory
 
-Directory service for Iyagi staff authentication and group membership.
+Directory service with an administration audit proxy and optional log forwarding.
 
 ## Components
 
@@ -22,25 +22,21 @@ nano .env
 ```
 
 The initialization script creates the private CA, server certificate, secrets, data directories, and
-the private Docker network. It starts:
-
-```text
-iyagi-lldap
-iyagi-lldap-admin-audit-proxy
-```
+the private Docker network. Container names come from `LLDAP_CONTAINER_NAME` and
+`AUDIT_CONTAINER_NAME` in `.env`.
 
 Successful bootstrap ends with:
 
 ```text
-Verified iyagi_backend_lookup has only lldap_strict_readonly membership.
+Verified <BACKEND_LOOKUP_USERNAME> has only lldap_strict_readonly membership.
 ```
 
 ## Configuration
 
 `.env` contains deployment values. `.env.example` lists required settings and example values. Use
-unquoted `KEY=value` entries with literal values and no whitespace or inline comments. Shell
-expansion, quoted values, and `COMPOSE_*` entries are unsupported. Passwords and keys remain in
-`secrets/`.
+unquoted `KEY=value` entries with literal values. Internal spaces are allowed in display names;
+leading or trailing whitespace, tabs, and inline comments are unsupported. Shell expansion, quoted
+values, and `COMPOSE_*` entries are unsupported. Passwords and keys remain in `secrets/`.
 
 Run Compose through `./compose.sh`. The wrapper loads `.env`, replaces inherited project variables,
 and rejects missing, empty, or invalid required values before invoking Docker. Direct
@@ -52,6 +48,12 @@ also reject missing or empty required interpolation values.
 `AUDIT_PORT` sets the proxy's container port; `LLDAP_ADMIN_UI_PORT` sets its host port.
 `LLDAP_UPSTREAM` points to the LLDAP HTTP endpoint inside the private network.
 
+Set project, container, image, network, hostname, and certificate authority names in `.env`.
+`BACKEND_LOOKUP_*` and `SERVICE_ACCOUNT_*` define bootstrap account identities and profile fields.
+`BOOTSTRAP_GROUPS` lists application groups separated by commas. Bootstrap renders temporary
+configuration from these values and keeps both service accounts in `lldap_strict_readonly`. Changing
+existing account IDs or the base DN requires a directory migration.
+
 Observability uses a separate Compose file so LDAP-only commands require no Loki settings:
 
 ```sh
@@ -59,9 +61,9 @@ Observability uses a separate Compose file so LDAP-only commands require no Loki
 ```
 
 For Loki on the same Docker host, add `-f docker-compose.same-host.yml` to that command. Set
-`LOKI_WRITE_URL=http://loki:3100/loki/api/v1/push` in `.env` for this setup. The shared
-`iyagi-grafana-ingress` network must exist. Required observability settings fail validation when
-omitted or empty.
+`LOKI_WRITE_URL=http://loki:3100/loki/api/v1/push` in `.env` for this setup. The shared network
+named by `GRAFANA_INGRESS_NETWORK_NAME` must exist. Required observability settings fail validation
+when omitted or empty.
 
 Start same-host log forwarding with `./enable-observability.sh -f docker-compose.same-host.yml`.
 
@@ -96,10 +98,10 @@ endpoint. Bridge-network containers cannot use their own loopback address to rea
 
 ```dotenv
 ADMIN_LDAP_URL=ldaps://127.0.0.1:16360
-ADMIN_LDAP_BASE_DN=dc=iyagi,dc=org
-ADMIN_LDAP_BIND_DN=uid=iyagi_backend_lookup,ou=people,dc=iyagi,dc=org
+ADMIN_LDAP_BASE_DN=dc=example,dc=com
+ADMIN_LDAP_BIND_DN=uid=ldap_lookup,ou=people,dc=example,dc=com
 ADMIN_LDAP_BIND_PASSWORD_FILE=/run/secrets/backend-lookup-password
-ADMIN_LDAP_CA_FILE=/run/certs/iyagi-lldap-ca.crt
+ADMIN_LDAP_CA_FILE=/run/certs/lldap-ca.crt
 ADMIN_LDAP_TLS_REJECT_UNAUTHORIZED=true
 ADMIN_LDAP_TIMEOUT_MS=5000
 ```
@@ -109,29 +111,23 @@ Mount the lookup password and CA certificate into the application container:
 ```yaml
 volumes:
   - /path/to/LDAP/secrets/backend-lookup-password:/run/secrets/backend-lookup-password:ro
-  - /path/to/LDAP/certs/ca.crt:/run/certs/iyagi-lldap-ca.crt:ro
+  - /path/to/LDAP/certs/ca.crt:/run/certs/lldap-ca.crt:ro
 ```
 
 The backend lookup account belongs only to `lldap_strict_readonly`.
 
 ## Directory Structure
 
-| Entry                                                | Purpose                    |
-| ---------------------------------------------------- | -------------------------- |
-| `dc=iyagi,dc=org`                                    | Base DN                    |
-| `ou=people,dc=iyagi,dc=org`                          | User entries               |
-| `ou=groups,dc=iyagi,dc=org`                          | Group entries              |
-| `uid=iyagi_backend_lookup,ou=people,dc=iyagi,dc=org` | Application lookup account |
+| Entry                                                     | Purpose                    |
+| --------------------------------------------------------- | -------------------------- |
+| `LLDAP_BASE_DN`                                           | Base DN                    |
+| `ou=people,<LLDAP_BASE_DN>`                               | User entries               |
+| `ou=groups,<LLDAP_BASE_DN>`                               | Group entries              |
+| `uid=<BACKEND_LOOKUP_USERNAME>,ou=people,<LLDAP_BASE_DN>` | Application lookup account |
 
 ## Groups
 
-| Group                   | Meaning                              |
-| ----------------------- | ------------------------------------ |
-| `service_admin-panel`   | May sign in to the Iyagi admin panel |
-| `role_superadmin`       | Superadmin role                      |
-| `role_editor`           | Editor role                          |
-| `role_content-partner`  | Content partner role                 |
-| `organization_internal` | Iyagi internal organization          |
+`BOOTSTRAP_GROUPS` defines application-specific service, role, and organization groups.
 
 Create staff users in the admin UI and assign the required service, role, and organization groups.
 The application remains responsible for permission enforcement.
@@ -147,10 +143,10 @@ certs/lldap-server.crt
 certs/lldap-server.key
 ```
 
-Clients trust `certs/ca.crt`. Keep `certs/ca.key` private. The default server certificate covers:
+Clients trust `certs/ca.crt`. Keep `certs/ca.key` private. The example server certificate covers:
 
 ```text
-lldap.iyagi.internal
+ldap.example.com
 localhost
 127.0.0.1
 ```
@@ -161,7 +157,7 @@ use other names or addresses.
 Verify LDAPS:
 
 ```sh
-openssl s_client -connect 127.0.0.1:16360 -servername lldap.iyagi.internal -CAfile certs/ca.crt -verify_return_error </dev/null
+openssl s_client -connect 127.0.0.1:16360 -servername ldap.example.com -CAfile certs/ca.crt -verify_return_error </dev/null
 ```
 
 Expected output includes:
@@ -196,12 +192,10 @@ formatting rules.
 Check formatting with:
 
 ```sh
-npx --yes prettier@3.8.1 --check .prettierrc.json README.md 'docker-compose*.yml' 'bootstrap/**/*.json' 'lldap-admin-audit-proxy/src/*.ts' lldap-admin-audit-proxy/package.json lldap-admin-audit-proxy/tsconfig.json
+npx --yes prettier@3.8.1 --check .prettierrc.json README.md 'docker-compose*.yml' 'lldap-admin-audit-proxy/src/*.ts' lldap-admin-audit-proxy/package.json lldap-admin-audit-proxy/tsconfig.json
 ```
 
-`bootstrap/group-configs/groups.json` contains consecutive JSON objects for the bootstrap reader.
-Keep one indented object per group; the file is excluded from Prettier's single-document JSON
-parser.
+Bootstrap JSON files are generated inside the bootstrap container and removed when it exits.
 
 ## Backup And Restore
 

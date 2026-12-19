@@ -13,7 +13,7 @@ discovery.relabel "lldap_containers" {
 
   rule {
     source_labels = ["__meta_docker_container_name"]
-    regex         = "/(iyagi-lldap-admin-audit-proxy|iyagi-lldap)"
+    regex         = sys.env("LLDAP_LOG_CONTAINER_REGEX")
     action        = "keep"
   }
 
@@ -45,8 +45,8 @@ loki.process "lldap" {
 
   stage.static_labels {
     values = {
-      environment = sys.env("IYAGI_ENVIRONMENT"),
-      host        = sys.env("IYAGI_HOST"),
+      environment = sys.env("DEPLOYMENT_ENVIRONMENT"),
+      host        = sys.env("DEPLOYMENT_HOST"),
       service     = "lldap",
     }
   }

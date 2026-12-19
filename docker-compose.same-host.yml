@@ -5,5 +5,5 @@ services:
 
 networks:
   grafana-ingress:
-    name: iyagi-grafana-ingress
+    name: ${GRAFANA_INGRESS_NETWORK_NAME:?Set GRAFANA_INGRESS_NETWORK_NAME in .env}
     external: true

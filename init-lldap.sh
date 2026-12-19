@@ -61,7 +61,7 @@ chmod 700 certs secrets
 
 if [[ ! -f certs/ca.crt || ! -f certs/ca.key ]]; then
     openssl req -x509 -newkey rsa:3072 -sha256 -days 3650 -nodes \
-        -subj '/CN=Iyagi LLDAP CA' \
+        -subj "/CN=${LLDAP_CA_COMMON_NAME}" \
         -keyout certs/ca.key \
         -out certs/ca.crt
 fi

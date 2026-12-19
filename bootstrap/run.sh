@@ -1,8 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-patched_script=$(mktemp)
-trap 'rm -f "$patched_script"' EXIT
+work_dir=$(mktemp -d)
+trap 'rm -rf "$work_dir"' EXIT
+patched_script=$work_dir/bootstrap.sh
+
+# shellcheck source=bootstrap/render.sh
+source /bootstrap/render.sh
+render_bootstrap_config "$work_dir"
+export GROUP_CONFIGS_DIR=$work_dir/groups
+export USER_CONFIGS_DIR=$work_dir/users
 
 # v0.6.3 can briefly return a null user after an update. Treat that as no current
 # memberships so the declarative group assignments can still be applied.
@@ -24,7 +31,10 @@ groups=$(curl --fail --silent --show-error \
     --url "${LLDAP_URL}/api/graphql" \
     --header "Authorization: Bearer ${token}" \
     --header 'Content-Type: application/json' \
-    --data '{"query":"query { user(userId: \"iyagi_backend_lookup\") { groups { displayName } } }"}' |
+    --data "$(jq --null-input --arg id "$BACKEND_LOOKUP_USERNAME" '{
+        query: "query ($id: String!) { user(userId: $id) { groups { displayName } } }",
+        variables: {id: $id}
+    }')" |
     jq --exit-status --compact-output '[.data.user.groups[].displayName] | sort')
 
 if [[ "$groups" != '["lldap_strict_readonly"]' ]]; then
@@ -32,4 +42,4 @@ if [[ "$groups" != '["lldap_strict_readonly"]' ]]; then
     exit 1
 fi
 
-printf '%s\n' 'Verified iyagi_backend_lookup has only lldap_strict_readonly membership.'
+printf 'Verified %s has only lldap_strict_readonly membership.\n' "$BACKEND_LOOKUP_USERNAME"
