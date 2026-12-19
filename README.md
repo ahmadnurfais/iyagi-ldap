@@ -36,7 +36,11 @@ Verified <BACKEND_LOOKUP_USERNAME> has only lldap_strict_readonly membership.
 `.env` contains deployment values. `.env.example` lists required settings and example values. Use
 unquoted `KEY=value` entries with literal values. Internal spaces are allowed in display names;
 leading or trailing whitespace, tabs, and inline comments are unsupported. Shell expansion, quoted
-values, and `COMPOSE_*` entries are unsupported. Passwords and keys remain in `secrets/`.
+values, and `COMPOSE_*` entries are unsupported. The initial admin password, JWT secret, and key
+seed live in `.env`; protect it with mode `600`. Service-account passwords remain in `secrets/`.
+
+Set `LLDAP_INITIAL_ADMIN_PASSWORD`, `LLDAP_JWT_SECRET`, and `LLDAP_KEY_SEED` before initialization.
+Generate a separate value for each with `openssl rand -hex 32`.
 
 Run Compose through `./compose.sh`. The wrapper loads `.env`, replaces inherited project variables,
 and rejects missing, empty, or invalid required values before invoking Docker. Direct
@@ -81,11 +85,9 @@ For temporary access, create an SSH tunnel:
 ssh -L 18443:127.0.0.1:18443 <ldap-host>
 ```
 
-Open `http://127.0.0.1:18443` and sign in as `admin`. The generated password is stored in:
-
-```text
-secrets/lldap-admin-password
-```
+Open `http://127.0.0.1:18443` and sign in as `admin`. `LLDAP_INITIAL_ADMIN_PASSWORD` sets the
+password on first initialization. Later password changes live in the database. Bootstrap prompts for
+the current admin password each time it runs.
 
 For public HTTPS access, configure the host reverse proxy to forward to `127.0.0.1:18443`. Examples
 are available under `nginx/`. Do not proxy directly to LLDAP port `17170`; administrative traffic
@@ -207,7 +209,8 @@ secrets/
 .env
 ```
 
-The key seed in `secrets/lldap-key-seed` is required to restore encrypted password data.
+Preserve `LLDAP_KEY_SEED` in `.env` with the database backup. Moving secrets between files and
+environment variables must preserve their exact values.
 
 Create a consistent backup:
 

@@ -35,7 +35,7 @@ if (upstreamUrl.protocol !== "http:" && upstreamUrl.protocol !== "https:") {
 }
 const SERVICE_ACCOUNT_USERNAME = requiredEnv("SERVICE_ACCOUNT_USERNAME");
 const SERVICE_ACCOUNT_PASSWORD_FILE = requiredEnv("SERVICE_ACCOUNT_PASSWORD_FILE");
-const JWT_SECRET_FILE = requiredEnv("JWT_SECRET_FILE");
+const jwtSecret = requiredEnv("JWT_SECRET");
 const HEARTBEAT_INTERVAL_MS = positiveIntegerEnv("HEARTBEAT_INTERVAL_MS", 2147483647);
 const MAX_BODY_BYTES = positiveIntegerEnv("MAX_BODY_BYTES", 2147483647);
 const UPSTREAM_TIMEOUT_MS = positiveIntegerEnv("UPSTREAM_TIMEOUT_MS", 2147483647);
@@ -53,10 +53,6 @@ const lldap = new LldapClient({
   username: SERVICE_ACCOUNT_USERNAME,
   password: loadPassword(),
 });
-const jwtSecret = fs.readFileSync(JWT_SECRET_FILE, "utf8").trim();
-if (!jwtSecret) {
-  throw new Error("JWT_SECRET_FILE points to an empty secret file.");
-}
 
 function emit(event: Record<string, unknown>): void {
   const actor = event.actor as Record<string, unknown> | undefined;

@@ -40,9 +40,6 @@ if [[ -d lldap-data && -n "$(ls -A lldap-data)" ]]; then
 fi
 
 required_secrets=(
-    secrets/lldap-admin-password
-    secrets/lldap-jwt-secret
-    secrets/lldap-key-seed
     secrets/backend-lookup-password
     secrets/audit-interceptor-password
 )
@@ -123,9 +120,6 @@ generate_secret() {
     fi
 }
 
-generate_secret secrets/lldap-admin-password 32
-generate_secret secrets/lldap-jwt-secret 32
-generate_secret secrets/lldap-key-seed 32
 generate_secret secrets/backend-lookup-password 32
 generate_secret secrets/audit-interceptor-password 32
 

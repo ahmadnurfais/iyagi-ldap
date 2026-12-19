@@ -1,6 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+if [[ ! -t 0 ]]; then
+    printf '%s\n' 'Bootstrap requires a terminal to enter the current admin password.' >&2
+    exit 1
+fi
+read -r -s -p 'Current admin password: ' LLDAP_ADMIN_PASSWORD
+printf '\n'
+if [[ -z "$LLDAP_ADMIN_PASSWORD" ]]; then
+    printf '%s\n' 'Admin password must not be empty.' >&2
+    exit 1
+fi
+export LLDAP_ADMIN_PASSWORD
+
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 patched_script=$work_dir/bootstrap.sh
@@ -18,7 +30,7 @@ sed 's/\[ \.data\.user\.groups\[\]\.displayName \]/[ (.data.user.groups \/\/ [])
 
 bash "$patched_script"
 
-admin_password=$(<"${LLDAP_ADMIN_PASSWORD_FILE}")
+admin_password=$LLDAP_ADMIN_PASSWORD
 token=$(curl --fail --silent --show-error \
     --request POST \
     --url "${LLDAP_URL}/auth/simple/login" \

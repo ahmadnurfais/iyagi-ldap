@@ -13,9 +13,10 @@ services:
       GID: "1000"
       TZ: UTC
       # LLDAP_FORCE_LDAP_USER_PASS_RESET: "true"
-      LLDAP_LDAP_USER_PASS_FILE: /run/secrets/lldap-admin-password
-      LLDAP_JWT_SECRET_FILE: /run/secrets/lldap-jwt-secret
-      LLDAP_KEY_SEED_FILE: /run/secrets/lldap-key-seed
+      LLDAP_LDAP_USER_PASS:
+        ${LLDAP_INITIAL_ADMIN_PASSWORD:?Set LLDAP_INITIAL_ADMIN_PASSWORD in .env}
+      LLDAP_JWT_SECRET: ${LLDAP_JWT_SECRET:?Set LLDAP_JWT_SECRET in .env}
+      LLDAP_KEY_SEED: ${LLDAP_KEY_SEED:?Set LLDAP_KEY_SEED in .env}
       LLDAP_KEY_FILE: ""
       LLDAP_LDAP_BASE_DN: ${LLDAP_BASE_DN:?Set LLDAP_BASE_DN in .env; see .env.example}
       LLDAP_LDAPS_OPTIONS__ENABLED: "true"
@@ -26,10 +27,6 @@ services:
       - ./lldap-data:/data
       - ./certs/lldap-server.crt:/run/lldap-certs/lldap-server.crt:ro
       - ./certs/lldap-server.key:/run/lldap-certs/lldap-server.key:ro
-    secrets:
-      - lldap-admin-password
-      - lldap-jwt-secret
-      - lldap-key-seed
     ports:
       - target: 6360
         published: ${LLDAP_LDAPS_PORT:?Set LLDAP_LDAPS_PORT in .env}
@@ -65,7 +62,6 @@ services:
     environment:
       LLDAP_URL: http://lldap-admin-audit-proxy:${AUDIT_PORT:?Set AUDIT_PORT in .env}
       LLDAP_ADMIN_USERNAME: admin
-      LLDAP_ADMIN_PASSWORD_FILE: /run/secrets/lldap-admin-password
       BOOTSTRAP_GROUPS: ${BOOTSTRAP_GROUPS:?Set BOOTSTRAP_GROUPS in .env}
       BACKEND_LOOKUP_USERNAME: ${BACKEND_LOOKUP_USERNAME:?Set BACKEND_LOOKUP_USERNAME in .env}
       BACKEND_LOOKUP_EMAIL: ${BACKEND_LOOKUP_EMAIL:?Set BACKEND_LOOKUP_EMAIL in .env}
@@ -88,8 +84,9 @@ services:
       DO_CLEANUP_GROUP_MEMBERSHIP: "true"
     volumes:
       - ./bootstrap:/bootstrap:ro
+    stdin_open: true
+    tty: true
     secrets:
-      - lldap-admin-password
       - backend-lookup-password
       - audit-interceptor-password
     depends_on:
@@ -124,14 +121,13 @@ services:
       SERVICE_ACCOUNT_USERNAME: ${SERVICE_ACCOUNT_USERNAME:?Set SERVICE_ACCOUNT_USERNAME in .env}
       SERVICE_ACCOUNT_PASSWORD_FILE:
         ${SERVICE_ACCOUNT_PASSWORD_FILE:?Set SERVICE_ACCOUNT_PASSWORD_FILE in .env}
-      JWT_SECRET_FILE: ${JWT_SECRET_FILE:?Set JWT_SECRET_FILE in .env}
+      JWT_SECRET: ${LLDAP_JWT_SECRET:?Set LLDAP_JWT_SECRET in .env}
       HEARTBEAT_INTERVAL_MS: ${HEARTBEAT_INTERVAL_MS:?Set HEARTBEAT_INTERVAL_MS in .env}
       MAX_BODY_BYTES: ${MAX_BODY_BYTES:?Set MAX_BODY_BYTES in .env}
       UPSTREAM_TIMEOUT_MS: ${UPSTREAM_TIMEOUT_MS:?Set UPSTREAM_TIMEOUT_MS in .env}
       TZ: UTC
     secrets:
       - audit-interceptor-password
-      - lldap-jwt-secret
     ports:
       - target: ${AUDIT_PORT:?Set AUDIT_PORT in .env}
         published: ${LLDAP_ADMIN_UI_PORT:?Set LLDAP_ADMIN_UI_PORT in .env}
@@ -166,12 +162,6 @@ services:
         max-file: "5"
 
 secrets:
-  lldap-admin-password:
-    file: ./secrets/lldap-admin-password
-  lldap-jwt-secret:
-    file: ./secrets/lldap-jwt-secret
-  lldap-key-seed:
-    file: ./secrets/lldap-key-seed
   backend-lookup-password:
     file: ./secrets/backend-lookup-password
   audit-interceptor-password:
