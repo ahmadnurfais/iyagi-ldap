@@ -93,9 +93,9 @@ Open `http://127.0.0.1:18443` and sign in as `admin`. `LLDAP_INITIAL_ADMIN_PASSW
 password on first initialization. Later password changes live in the database. Bootstrap prompts for
 the current admin password each time it runs.
 
-For public HTTPS access, configure the host reverse proxy to forward to `127.0.0.1:18443`. Examples
-are available under `nginx/`. Do not proxy directly to LLDAP port `17170`; administrative traffic
-must pass through the admin audit proxy.
+For public HTTPS access, configure the host reverse proxy to forward to `127.0.0.1:18443`. Do not
+proxy directly to LLDAP port `17170`; administrative traffic must pass through the admin audit
+proxy.
 
 ## Application Connection
 
@@ -192,9 +192,9 @@ Telegram notifier belong to the separate monitoring deployment.
 
 ## Formatting
 
-Use two spaces for TypeScript, JSON, and YAML, and four spaces for Bash and Nginx. Keep comments
-focused on constraints and non-obvious behavior. `.editorconfig` and `.prettierrc.json` define the
-formatting rules.
+Use two spaces for TypeScript, JSON, and YAML, and four spaces for Bash. Keep comments focused on
+constraints and non-obvious behavior. `.editorconfig` and `.prettierrc.json` define the formatting
+rules.
 
 Check formatting with:
 

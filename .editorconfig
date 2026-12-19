@@ -10,6 +10,3 @@ trim_trailing_whitespace = true
 
 [*.sh]
 indent_size = 4
-
-[nginx/*.example]
-indent_size = 4
