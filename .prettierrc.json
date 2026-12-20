@@ -1,5 +1,13 @@
 {
   "printWidth": 100,
   "tabWidth": 2,
-  "proseWrap": "always"
+  "proseWrap": "always",
+  "overrides": [
+    {
+      "files": "README.md",
+      "options": {
+        "printWidth": 80
+      }
+    }
+  ]
 }
