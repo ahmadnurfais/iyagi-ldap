@@ -69,7 +69,7 @@ load_config() {
             SERVICE_ACCOUNT_PASSWORD|LLDAP_INITIAL_ADMIN_PASSWORD|LLDAP_JWT_SECRET|LLDAP_KEY_SEED|\
             HEARTBEAT_INTERVAL_MS|MAX_BODY_BYTES|UPSTREAM_TIMEOUT_MS|\
             ALLOY_ENVIRONMENT|ALLOY_HOST|LOKI_WRITE_URL|\
-            LOKI_CA_HOST_FILE|LOKI_CA_FILE|\
+            LOKI_CA_HOST_FILE|\
             LLDAP_PROJECT_NAME|LLDAP_HOSTNAME|LLDAP_CA_COMMON_NAME|\
             GRAFANA_INGRESS_NETWORK_NAME|\
             BOOTSTRAP_GROUPS|BACKEND_LOOKUP_USERNAME|BACKEND_LOOKUP_EMAIL|\
@@ -141,7 +141,7 @@ load_config() {
 validate_observability_config() {
     local key
     for key in ALLOY_ENVIRONMENT ALLOY_HOST LOKI_WRITE_URL \
-        LOKI_CA_HOST_FILE LOKI_CA_FILE; do
+        LOKI_CA_HOST_FILE; do
         if [[ ! -v "$key" || -z "${!key}" ]]; then
             printf 'Required observability variable %s is missing or empty in .env. See .env.example.\n' "$key" >&2
             return 1

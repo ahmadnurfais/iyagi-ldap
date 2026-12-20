@@ -16,13 +16,11 @@ services:
       ALLOY_HOST: ${ALLOY_HOST:?Set ALLOY_HOST in .env}
       LLDAP_PROJECT_NAME: ${LLDAP_PROJECT_NAME:?Set LLDAP_PROJECT_NAME in .env}
       LOKI_WRITE_URL: ${LOKI_WRITE_URL:?Set LOKI_WRITE_URL in .env}
-      LOKI_CA_FILE: ${LOKI_CA_FILE:?Set LOKI_CA_FILE in .env}
     volumes:
       - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - ./alloy-data:/var/lib/alloy
-      - ${LOKI_CA_HOST_FILE:?Set LOKI_CA_HOST_FILE in .env}:${LOKI_CA_FILE:?Set LOKI_CA_FILE in
-        .env}:ro
+      - ${LOKI_CA_HOST_FILE:?Set LOKI_CA_HOST_FILE in .env}:/etc/alloy/loki-ca.crt:ro
     depends_on:
       lldap-admin-audit-proxy:
         condition: service_started

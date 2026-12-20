@@ -60,7 +60,7 @@ loki.write "central" {
     url = sys.env("LOKI_WRITE_URL")
 
     tls_config {
-      ca_file = sys.env("LOKI_CA_FILE")
+      ca_file = "/etc/alloy/loki-ca.crt"
     }
   }
 

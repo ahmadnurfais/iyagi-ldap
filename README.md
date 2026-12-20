@@ -195,6 +195,9 @@ Telegram notifier belong to the separate monitoring deployment.
 affect dashboard filtering and alert matching, not LDAP behavior. This collector selects only the
 project's LLDAP and audit proxy services using Docker Compose labels.
 
+`LOKI_CA_HOST_FILE` selects the host CA bundle for HTTPS certificate verification. Alloy mounts it
+read-only at `/etc/alloy/loki-ca.crt`. HTTP destinations do not use TLS verification.
+
 ## Formatting
 
 Use two spaces for TypeScript, JSON, and YAML, and four spaces for Bash. Keep comments focused on
