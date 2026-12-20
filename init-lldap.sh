@@ -34,26 +34,8 @@ if [[ -e certs/lldap-server.crt && ! -e certs/ca.crt ]]; then
     exit 1
 fi
 
-existing_data=false
-if [[ -d lldap-data && -n "$(ls -A lldap-data)" ]]; then
-    existing_data=true
-fi
-
-required_secrets=(
-    secrets/backend-lookup-password
-)
-if [[ "$existing_data" == true ]]; then
-    for secret_path in "${required_secrets[@]}"; do
-        if [[ ! -s "$secret_path" ]]; then
-            printf 'Refusing to replace missing secret %s while existing LLDAP data is present. Restore it from backup.\n' \
-                "$secret_path" >&2
-            exit 1
-        fi
-    done
-fi
-
-mkdir -p certs secrets
-chmod 700 certs secrets
+mkdir -p certs
+chmod 700 certs
 
 if [[ ! -f certs/ca.crt || ! -f certs/ca.key ]]; then
     openssl req -x509 -newkey rsa:3072 -sha256 -days 3650 -nodes \
@@ -110,33 +92,11 @@ if [[ ! -f certs/lldap-server.crt || ! -f certs/lldap-server.key ]]; then
         -out certs/lldap-server.crt
 fi
 
-generate_secret() {
-    local path=$1
-    local bytes=$2
-
-    if [[ ! -f "$path" ]]; then
-        openssl rand -base64 "$bytes" | tr -d '\n' > "$path"
-    fi
-}
-
-generate_secret secrets/backend-lookup-password 32
-
-for secret_path in "${required_secrets[@]}"; do
-    if [[ ! -s "$secret_path" ]]; then
-        printf 'Secret is empty: %s\n' "$secret_path" >&2
-        exit 1
-    fi
-done
-
-chmod 600 certs/ca.key secrets/*
+chmod 600 certs/ca.key
 chown 1000:1000 certs/lldap-server.key certs/lldap-server.crt
 chmod 600 certs/lldap-server.key
 chmod 644 certs/ca.crt certs/lldap-server.crt
 rm -f certs/lldap-server.csr certs/ca.srl
-
-# Restrict secret access to the host owner and container root.
-chmod 700 secrets
-chmod 600 secrets/*
 
 # LLDAP writes to its bind mount as UID 1000.
 mkdir -p lldap-data alloy-data

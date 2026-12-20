@@ -64,6 +64,7 @@ services:
       LLDAP_ADMIN_USERNAME: admin
       BOOTSTRAP_GROUPS: ${BOOTSTRAP_GROUPS:?Set BOOTSTRAP_GROUPS in .env}
       BACKEND_LOOKUP_USERNAME: ${BACKEND_LOOKUP_USERNAME:?Set BACKEND_LOOKUP_USERNAME in .env}
+      BACKEND_LOOKUP_PASSWORD: ${BACKEND_LOOKUP_PASSWORD:?Set BACKEND_LOOKUP_PASSWORD in .env}
       BACKEND_LOOKUP_EMAIL: ${BACKEND_LOOKUP_EMAIL:?Set BACKEND_LOOKUP_EMAIL in .env}
       BACKEND_LOOKUP_DISPLAY_NAME:
         ${BACKEND_LOOKUP_DISPLAY_NAME:?Set BACKEND_LOOKUP_DISPLAY_NAME in .env}
@@ -87,8 +88,6 @@ services:
       - ./bootstrap:/bootstrap:ro
     stdin_open: true
     tty: true
-    secrets:
-      - backend-lookup-password
     depends_on:
       lldap:
         condition: service_healthy
@@ -157,10 +156,6 @@ services:
       options:
         max-size: "10m"
         max-file: "5"
-
-secrets:
-  backend-lookup-password:
-    file: ./secrets/backend-lookup-password
 
 networks:
   core:

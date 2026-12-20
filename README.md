@@ -23,10 +23,10 @@ nano .env
 ./compose.sh --profile bootstrap run --rm bootstrap
 ```
 
-The initialization script creates the private CA, server certificate, backend lookup password, data
-directories, and the private Docker network. `LLDAP_PROJECT_NAME` names the LLDAP container. The
-audit proxy uses `<project>-audit`, Alloy uses `<project>-alloy`, and the private network uses
-`<project>-core`. The locally built proxy image is `<project>-audit:local`.
+The initialization script creates the private CA, server certificate, data directories, and the
+private Docker network. `LLDAP_PROJECT_NAME` names the LLDAP container. The audit proxy uses
+`<project>-audit`, Alloy uses `<project>-alloy`, and the private network uses `<project>-core`. The
+locally built proxy image is `<project>-audit:local`.
 
 Successful bootstrap ends with:
 
@@ -40,12 +40,12 @@ Verified <BACKEND_LOOKUP_USERNAME> has only lldap_strict_readonly membership.
 unquoted `KEY=value` entries with literal values. Internal spaces are allowed in display names;
 leading or trailing whitespace, tabs, and inline comments are unsupported. Shell expansion, quoted
 values, and `COMPOSE_*` entries are unsupported. The initial admin password, JWT secret, and key
-seed live in `.env`, along with the audit account password; protect it with mode `600`. Only the
-backend lookup password remains in `secrets/`.
+seed live in `.env`, along with the audit and backend lookup account passwords; protect it with mode
+`600`.
 
 Set `LLDAP_INITIAL_ADMIN_PASSWORD`, `LLDAP_JWT_SECRET`, and `LLDAP_KEY_SEED` before initialization.
 Generate a separate value for each with `openssl rand -hex 32`. Set `SERVICE_ACCOUNT_PASSWORD` for
-the audit account with another generated value.
+the audit account with another generated value. Generate a separate `BACKEND_LOOKUP_PASSWORD`.
 
 Run Compose through `./compose.sh`. The wrapper loads `.env`, replaces inherited project variables,
 and rejects missing, empty, or invalid required values before invoking Docker. Direct
@@ -107,17 +107,17 @@ endpoint. Bridge-network containers cannot use their own loopback address to rea
 ADMIN_LDAP_URL=ldaps://127.0.0.1:16360
 ADMIN_LDAP_BASE_DN=dc=example,dc=com
 ADMIN_LDAP_BIND_DN=uid=ldap_lookup,ou=people,dc=example,dc=com
-ADMIN_LDAP_BIND_PASSWORD_FILE=/run/secrets/backend-lookup-password
+ADMIN_LDAP_BIND_PASSWORD=<BACKEND_LOOKUP_PASSWORD>
 ADMIN_LDAP_CA_FILE=/run/certs/lldap-ca.crt
 ADMIN_LDAP_TLS_REJECT_UNAUTHORIZED=true
 ADMIN_LDAP_TIMEOUT_MS=5000
 ```
 
-Mount the lookup password and CA certificate into the application container:
+Set the application's `ADMIN_LDAP_BIND_PASSWORD` to the matching `BACKEND_LOOKUP_PASSWORD` and mount
+the CA certificate into the application container:
 
 ```yaml
 volumes:
-  - /path/to/LDAP/secrets/backend-lookup-password:/run/secrets/backend-lookup-password:ro
   - /path/to/LDAP/certs/ca.crt:/run/certs/lldap-ca.crt:ro
 ```
 
@@ -219,7 +219,6 @@ Back up these paths together:
 ```text
 lldap-data/
 certs/
-secrets/
 .env
 ```
 
@@ -232,7 +231,7 @@ Create a consistent backup:
 mkdir -p backups
 ./compose.sh stop lldap
 tar -czf backups/lldap-data.tar.gz -C lldap-data .
-tar -czf backups/lldap-files.tar.gz certs secrets .env
+tar -czf backups/lldap-files.tar.gz certs .env
 ./compose.sh start lldap
 ```
 
@@ -244,7 +243,7 @@ rm -rf lldap-data
 mkdir lldap-data
 tar -xzf backups/lldap-data.tar.gz -C lldap-data
 tar -xzf backups/lldap-files.tar.gz
-chown -R 1000:1000 lldap-data certs/lldap-server.crt certs/lldap-server.key secrets
+chown -R 1000:1000 lldap-data certs/lldap-server.crt certs/lldap-server.key
 ./compose.sh up -d --build --wait
 ```
 

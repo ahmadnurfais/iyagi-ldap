@@ -6,6 +6,7 @@ render_bootstrap_config() {
     local -a required=(
         BOOTSTRAP_GROUPS
         BACKEND_LOOKUP_USERNAME
+        BACKEND_LOOKUP_PASSWORD
         BACKEND_LOOKUP_EMAIL
         BACKEND_LOOKUP_DISPLAY_NAME
         BACKEND_LOOKUP_FIRST_NAME
@@ -29,6 +30,8 @@ render_bootstrap_config() {
     # The upstream bootstrap reader accepts passwords through file paths.
     printf '%s' "$SERVICE_ACCOUNT_PASSWORD" > "$output_dir/audit-password"
     chmod 600 "$output_dir/audit-password"
+    printf '%s' "$BACKEND_LOOKUP_PASSWORD" > "$output_dir/lookup-password"
+    chmod 600 "$output_dir/lookup-password"
     jq --null-input --arg groups "$BOOTSTRAP_GROUPS" \
         '$groups | split(",")[] | {name: .}' > "$output_dir/groups/groups.json"
 
@@ -42,7 +45,7 @@ render_bootstrap_config() {
 
         case "$prefix" in
             BACKEND_LOOKUP)
-                password_file=/run/secrets/backend-lookup-password
+                password_file=$output_dir/lookup-password
                 ;;
             SERVICE_ACCOUNT)
                 password_file=$output_dir/audit-password
