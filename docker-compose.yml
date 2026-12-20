@@ -5,7 +5,7 @@ x-lldap-image: &lldap-image lldap/lldap:v0.6.3@sha256:2a8454b668c1aba7157e832eab
 services:
   lldap:
     image: *lldap-image
-    container_name: ${LLDAP_CONTAINER_NAME:?Set LLDAP_CONTAINER_NAME in .env; see .env.example}
+    container_name: ${LLDAP_PROJECT_NAME:?Set LLDAP_PROJECT_NAME in .env}
     hostname: ${LLDAP_HOSTNAME:?Set LLDAP_HOSTNAME in .env}
     restart: unless-stopped
     environment:
@@ -110,8 +110,8 @@ services:
   lldap-admin-audit-proxy:
     build:
       context: ./lldap-admin-audit-proxy
-    image: ${AUDIT_IMAGE:?Set AUDIT_IMAGE in .env}
-    container_name: ${AUDIT_CONTAINER_NAME:?Set AUDIT_CONTAINER_NAME in .env}
+    image: ${LLDAP_PROJECT_NAME:?Set LLDAP_PROJECT_NAME in .env}-audit:local
+    container_name: ${LLDAP_PROJECT_NAME:?Set LLDAP_PROJECT_NAME in .env}-audit
     hostname: lldap-admin-audit-proxy
     restart: unless-stopped
     environment:
@@ -164,4 +164,4 @@ secrets:
 
 networks:
   core:
-    name: ${LLDAP_CORE_NETWORK_NAME:?Set LLDAP_CORE_NETWORK_NAME in .env}
+    name: ${LLDAP_PROJECT_NAME:?Set LLDAP_PROJECT_NAME in .env}-core

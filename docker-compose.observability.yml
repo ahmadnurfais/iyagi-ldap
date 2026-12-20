@@ -1,7 +1,7 @@
 services:
   alloy:
     image: grafana/alloy:v1.20.1@sha256:2aa2099af76c0098d4af7a4d6e48f86cb66dc1a000222ad927a1c67c6542d13f
-    container_name: ${ALLOY_CONTAINER_NAME:?Set ALLOY_CONTAINER_NAME in .env}
+    container_name: ${LLDAP_PROJECT_NAME:?Set LLDAP_PROJECT_NAME in .env}-alloy
     hostname: alloy
     restart: unless-stopped
     profiles:
@@ -12,9 +12,9 @@ services:
       - --server.http.listen-addr=127.0.0.1:12345
       - /etc/alloy/config.alloy
     environment:
-      DEPLOYMENT_ENVIRONMENT: ${DEPLOYMENT_ENVIRONMENT:?Set DEPLOYMENT_ENVIRONMENT in .env}
-      DEPLOYMENT_HOST: ${DEPLOYMENT_HOST:?Set DEPLOYMENT_HOST in .env}
-      LLDAP_LOG_CONTAINER_REGEX: ${LLDAP_LOG_CONTAINER_REGEX:?Set LLDAP_LOG_CONTAINER_REGEX in .env}
+      ALLOY_ENVIRONMENT: ${ALLOY_ENVIRONMENT:?Set ALLOY_ENVIRONMENT in .env}
+      ALLOY_HOST: ${ALLOY_HOST:?Set ALLOY_HOST in .env}
+      LLDAP_PROJECT_NAME: ${LLDAP_PROJECT_NAME:?Set LLDAP_PROJECT_NAME in .env}
       LOKI_WRITE_URL: ${LOKI_WRITE_URL:?Set LOKI_WRITE_URL in .env}
       LOKI_CA_FILE: ${LOKI_CA_FILE:?Set LOKI_CA_FILE in .env}
     volumes:

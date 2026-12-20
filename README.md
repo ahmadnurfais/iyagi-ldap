@@ -24,8 +24,9 @@ nano .env
 ```
 
 The initialization script creates the private CA, server certificate, backend lookup password, data
-directories, and the private Docker network. Container names come from `LLDAP_CONTAINER_NAME` and
-`AUDIT_CONTAINER_NAME` in `.env`.
+directories, and the private Docker network. `LLDAP_PROJECT_NAME` names the LLDAP container. The
+audit proxy uses `<project>-audit`, Alloy uses `<project>-alloy`, and the private network uses
+`<project>-core`. The locally built proxy image is `<project>-audit:local`.
 
 Successful bootstrap ends with:
 
@@ -56,11 +57,11 @@ also reject missing or empty required interpolation values.
 `AUDIT_PORT` sets the proxy's container port; `LLDAP_ADMIN_UI_PORT` sets its host port.
 `LLDAP_UPSTREAM` points to the LLDAP HTTP endpoint inside the private network.
 
-Set project, container, image, network, hostname, and certificate authority names in `.env`.
-`BACKEND_LOOKUP_*` and `SERVICE_ACCOUNT_*` define bootstrap account identities and profile fields.
-`BOOTSTRAP_GROUPS` lists application groups separated by commas. Bootstrap renders temporary
-configuration from these values and keeps both service accounts in `lldap_strict_readonly`. Changing
-existing account IDs or the base DN requires a directory migration.
+Set the project name, hostname, and certificate authority name in `.env`. `BACKEND_LOOKUP_*` and
+`SERVICE_ACCOUNT_*` define bootstrap account identities and profile fields. `BOOTSTRAP_GROUPS` lists
+application groups separated by commas. Bootstrap renders temporary configuration from these values
+and keeps both service accounts in `lldap_strict_readonly`. Changing existing account IDs or the
+base DN requires a directory migration.
 
 Observability uses a separate Compose file so LDAP-only commands require no Loki settings:
 
@@ -189,6 +190,10 @@ destination and source labels in `.env`, then run:
 The receiving endpoint is managed outside this repository. The collector sends requests without
 authentication. Configure `LOKI_WRITE_URL` for a trusted Loki endpoint. Grafana dashboards and the
 Telegram notifier belong to the separate monitoring deployment.
+
+`ALLOY_ENVIRONMENT` and `ALLOY_HOST` set the `environment` and `host` labels on forwarded logs. They
+affect dashboard filtering and alert matching, not LDAP behavior. This collector selects only the
+project's LLDAP and audit proxy services using Docker Compose labels.
 
 ## Formatting
 

@@ -7,8 +7,14 @@ discovery.relabel "lldap_containers" {
   targets = discovery.docker.containers.targets
 
   rule {
-    source_labels = ["__meta_docker_container_name"]
-    regex         = sys.env("LLDAP_LOG_CONTAINER_REGEX")
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+    regex         = sys.env("LLDAP_PROJECT_NAME")
+    action        = "keep"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    regex         = "lldap|lldap-admin-audit-proxy"
     action        = "keep"
   }
 
@@ -40,8 +46,8 @@ loki.process "lldap" {
 
   stage.static_labels {
     values = {
-      environment = sys.env("DEPLOYMENT_ENVIRONMENT"),
-      host        = sys.env("DEPLOYMENT_HOST"),
+      environment = sys.env("ALLOY_ENVIRONMENT"),
+      host        = sys.env("ALLOY_HOST"),
       service     = "lldap",
     }
   }
